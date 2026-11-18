@@ -1,0 +1,88 @@
+{
+ "_nota": "DATOS FICTICIOS para previsualizar plantillas de video (discord.json). No son personas reales. Mismo formato que el sesion.json que deja el bot de Discord (rutas relativas a esta carpeta).",
+ "version": 1,
+ "origen": "discord",
+ "servidor": {
+  "id": "900000000000000001",
+  "nombre": "Mythos",
+  "icono": "servidor.png"
+ },
+ "canal_voz": {
+  "id": "900000000000000002",
+  "nombre": "mythos-la-torre-hueca"
+ },
+ "canal_texto": {
+  "id": "900000000000000003",
+  "nombre": "la-torre-hueca-chat"
+ },
+ "grupo": "mythos",
+ "campana": "la-torre-hueca",
+ "inicio": "2026-11-07T21:00:00-03:00",
+ "fin": "2026-11-08T00:12:00-03:00",
+ "duracion_s": 11520,
+ "jugadores": [
+  {
+   "id": "100000000000000001",
+   "nombre": "Rana Sabia",
+   "usuario": "rana.sabia",
+   "avatar": "avatares/100000000000000001.png",
+   "pista": "pistas/rana.sabia.flac",
+   "es_master": true,
+   "segundos_hablados": 4100
+  },
+  {
+   "id": "100000000000000002",
+   "nombre": "Capitán Tostada",
+   "usuario": "capitan_tostada",
+   "avatar": "avatares/100000000000000002.png",
+   "pista": "pistas/capitan_tostada.flac",
+   "es_master": false,
+   "segundos_hablados": 2600
+  },
+  {
+   "id": "100000000000000003",
+   "nombre": "Bruja Pancha",
+   "usuario": "brujapancha",
+   "avatar": "avatares/100000000000000003.png",
+   "pista": "pistas/brujapancha.flac",
+   "es_master": false,
+   "segundos_hablados": 2300
+  },
+  {
+   "id": "100000000000000004",
+   "nombre": "Dado Cargado",
+   "usuario": "dadocargado",
+   "avatar": "avatares/100000000000000004.png",
+   "pista": "pistas/dadocargado.flac",
+   "es_master": false,
+   "segundos_hablados": 1900
+  }
+ ],
+ "chat": [
+  {
+   "hora": "2026-11-07T21:14:00-03:00",
+   "autor": "Capitán Tostada",
+   "texto": "¿alguien trajo la cuerda?",
+   "adjuntos": []
+  },
+  {
+   "hora": "2026-11-07T21:15:00-03:00",
+   "autor": "Bruja Pancha",
+   "texto": "la cuerda soy yo",
+   "adjuntos": []
+  },
+  {
+   "hora": "2026-11-07T22:40:00-03:00",
+   "autor": "Rana Sabia",
+   "texto": "el mapa de la torre",
+   "adjuntos": [
+    "imagenes/ejemplo_1.png"
+   ]
+  }
+ ],
+ "imagenes": [
+  "imagenes/ejemplo_1.png",
+  "imagenes/ejemplo_2.png"
+ ],
+ "notas": "Sesión de ejemplo para probar las plantillas."
+}

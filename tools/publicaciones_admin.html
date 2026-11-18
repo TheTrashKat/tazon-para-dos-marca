@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Publicaciones · Tazón para Dos</title>
+<style>
+  :root { --ink:#28203B; --teal:#55C4BF; --coral:#EA6077; --sun:#F8CB67; --cream:#F7F2E8; --paper:#FFFDF8; --muted:#665F68; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Barlow", system-ui, sans-serif; background: var(--cream); color: var(--ink); }
+  header { background: var(--ink); color: var(--cream); padding: 18px 28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  header h1 { margin:0; font-family: "Barlow Condensed", sans-serif; font-weight:800; font-size:30px; letter-spacing:.02em; text-transform:uppercase; }
+  header span { font-size:13px; opacity:.8; }
+  main { padding: 24px 28px; max-width: 1200px; margin: 0 auto; }
+  .panel { background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; box-shadow: 6px 6px 0 var(--ink); }
+  .panel h2 { margin:0 0 10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; font-size:20px; }
+  .fila { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  label { font-size:13px; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  input, select, textarea { font: inherit; padding: 7px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); }
+  textarea { width:100%; min-height: 150px; resize: vertical; }
+  button { font: inherit; font-weight:700; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--sun); color: var(--ink); cursor: pointer; }
+  button.sec { background: var(--paper); }
+  button.ok { background: var(--teal); }
+  button.no { background: var(--coral); color: var(--paper); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .grid { display:grid; grid-template-columns: 300px 1fr; gap: 18px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .pieza img { width: 100%; border: 2px solid var(--ink); border-radius: 10px; display:block; background:#ddd; }
+  .estado { display:inline-block; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; border:2px solid var(--ink); border-radius:999px; padding:3px 10px; background: var(--teal); }
+  .estado.rechazada { background: var(--coral); color: var(--paper); }
+  .estado.enviada_whatsapp, .estado.aprobada { background: var(--sun); }
+  .acciones { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .aviso { font-size:13px; color: var(--muted); margin-top:6px; }
+  a.boton { font-weight:700; color: var(--ink); }
+  #msg { position: fixed; bottom: 18px; right: 18px; background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 10px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Publicaciones · Tazón para Dos</h1>
+  <span id="resumen">Cargando…</span>
+</header>
+<main>
+
+  <section class="panel">
+    <h2>Programación</h2>
+    <div class="fila">
+      <label for="cada">Cada</label>
+      <input id="cada" type="number" min="1" style="width:90px"> <label>días</label>
+      <label for="modo">Modo</label>
+      <select id="modo">
+        <option value="aprobar">Aprobar antes de publicar</option>
+        <option value="automatico">Automático (marca lista para enviar)</option>
+      </select>
+      <button id="guardarCfg" class="ok">Guardar</button>
+    </div>
+    <p class="aviso">Ninguna pieza sale a una red sin tu aprobación en modo "aprobar". WhatsApp y Facebook los publican bots
+      (WhatsApp: Chrome propio que se vincula una vez; Facebook: el Chrome del Estudio TikTok).</p>
+    <div class="fila" id="wa" style="margin-top:8px"></div>
+    <div class="fila" id="fb" style="margin-top:8px"></div>
+  </section>
+
+  <section id="lista"></section>
+
+  <section class="panel" style="margin-top:24px">
+    <div class="fila" style="justify-content:space-between">
+      <h2 style="margin:0">🎬 Videos de TikTok → WhatsApp</h2>
+      <span class="aviso">Clips del Estudio TikTok. Se envía una copia liviana (720p) como video, con el mensaje debajo.</span>
+    </div>
+    <div id="videos" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px"></div>
+  </section>
+</main>
+<div id="msg"></div>
+
+<!-- Ventana al publicar: cada anuncio se configura aquí (grupos de WhatsApp y el mensaje que va con la imagen) -->
+<style>#pub label{text-transform:none;letter-spacing:0;font-size:14px}</style>
+<dialog id="pub" style="max-width:760px;width:94vw;border:2px solid #28203B;border-radius:14px;padding:18px">
+  <h2 id="pubTit" style="margin:0 0 10px"></h2>
+  <!-- resumen siempre visible: QUÉ se publica y DÓNDE (se actualiza al marcar grupos o cambiar el modo) -->
+  <div id="pubResumen" style="background:#FFE600;border:2px solid #28203B;border-radius:10px;padding:10px 12px;margin-bottom:12px;line-height:1.5"></div>
+  <div style="display:grid;grid-template-columns:180px 1fr;gap:16px">
+    <img id="pubImg" style="width:180px;border-radius:8px;border:1px solid #ccc">
+    <div>
+      <div id="pubGrupos"></div>
+      <label id="pubMsgEt" style="display:block;margin-top:10px;font-weight:700">Mensaje que acompaña la imagen</label>
+      <textarea id="pubMsg" style="width:100%;min-height:220px;font:inherit"></textarea>
+      <p class="aviso" id="pubNota"></p>
+    </div>
+  </div>
+  <div class="fila" style="justify-content:flex-end;margin-top:12px">
+    <button class="sec" id="pubCancelar">Cancelar</button>
+    <button class="sec" id="pubEnsayo">Ensayo (no publica)</button>
+    <button class="ok" id="pubPublicar">Publicar</button>
+  </div>
+</dialog>
+
+<script>
+let DATOS = null, VIDEOS = [];
+
+// Resumen de la ventana: elemento + red + destino(s). `elemento` = texto fijo; los grupos se leen de las casillas.
+function resumen(red, elemento) {
+  const caja = document.getElementById("pubResumen");
+  const pintar = () => {
+    const modo = (document.querySelector("input[name=pubModo]:checked") || {}).value;
+    const que = modo === "enlace" ? elemento + " — <b>como enlace de TikTok</b>" : modo === "video" ? elemento + " — <b>como video</b>" : elemento;
+    let donde;
+    if (red === "facebook") donde = `Página de Facebook <b>${esc(DATOS.facebook.pagina || "sin elegir")}</b>`;
+    else {
+      const g = [...document.querySelectorAll("#pubGrupos input[type=checkbox]:checked")].map(x => "«" + esc(x.value) + "»");
+      donde = g.length ? `WhatsApp → ${g.join(", ")}` : `<span style="color:#b00020">WhatsApp → ningún grupo marcado</span>`;
+    }
+    caja.innerHTML = `📤 <b>Elemento:</b> ${que}<br>📍 <b>Destino:</b> ${donde}`;
+  };
+  document.getElementById("pubGrupos").onchange = pintar;
+  pintar();
+}
+
+async function cargarVideos() {
+  try { VIDEOS = (await api("/api/videos")).videos; } catch (e) { return; }
+  document.getElementById("videos").innerHTML = VIDEOS.map(v => {
+    const w = v.whatsapp || {};
+    const est = { enviando: "⏳ el bot lo está enviando…", enviada: "✓ enviado a " + esc(w.chat || ""), ensayo_ok: "ensayo OK (no se envió)",
+                  error: "✗ " + esc((w.error || "error").slice(0, 120)) }[w.estado] || "";
+    return `<div style="border:2px solid #28203B;border-radius:10px;padding:8px;background:#fff">
+      ${v.miniatura ? `<img src="${v.miniatura}" style="width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:6px">` : ""}
+      <b style="display:block;margin-top:6px">${esc(v.titulo)}</b><small class="aviso">${esc(v.serie)} · ${v.mb} MB</small>
+      <small class="aviso" style="display:block">${v.tiktok_publico ? `<a href="${esc(v.tiktok_url)}" target="_blank">▶ en TikTok</a>`
+        : v.tiktok_url ? "TikTok programado: " + esc((v.tiktok_programado || "").replace("T", " ")) : "aún no está en TikTok"}</small>
+      <div class="fila" style="margin-top:6px"><button class="ok" onclick="abrirVideo('${v.id}')">Publicar en WhatsApp</button></div>
+      <small class="aviso">${est}${w.fecha ? " · " + w.fecha.replace("T", " ").slice(0, 16) : ""}</small></div>`;
+  }).join("") || `<p class="aviso">No hay clips con video en el Estudio.</p>`;
+  if (VIDEOS.some(v => (v.whatsapp || {}).estado === "enviando")) setTimeout(cargarVideos, 6000);
+}
+
+function abrirVideo(id) {
+  const v = VIDEOS.find(x => x.id === id), wa = DATOS.whatsapp, dlg = document.getElementById("pub");
+  const cfg = (v.whatsapp || {}).config || {};
+  document.getElementById("pubTit").textContent = "Video a WhatsApp · " + v.titulo;
+  document.getElementById("pubImg").src = v.miniatura || "";
+  document.getElementById("pubMsg").value = cfg.mensaje ?? v.mensaje;
+  const elegidos = cfg.grupos || (wa.grupo ? [wa.grupo] : []);
+  const chats = [...new Set([...elegidos, ...(wa.chats || [])])];   // los marcados, primero
+  // por defecto: el ENLACE del TikTok si ya está público (suma vistas allá y queda la referencia); si no, el video
+  const modo = cfg.modo || (v.tiktok_publico ? "enlace" : "video");
+  const cuando = v.tiktok_programado ? v.tiktok_programado.replace("T", " a las ") : "";
+  const avisoTk = !v.tiktok_url ? "⚠ Este clip aún no está en TikTok: no hay enlace."
+    : v.tiktok_publico ? `TikTok: <a href="${esc(v.tiktok_url)}" target="_blank">${esc(v.tiktok_url)}</a>`
+    : cuando ? `⚠ El TikTok se hace público el ${esc(cuando)}: el enlace funciona desde esa hora (antes solo lo ves tú).`
+    : "⚠ El TikTok está subido como «Solo tú» y no tiene fecha para hacerse público: el enlace no le funcionará a nadie.";
+  document.getElementById("pubGrupos").innerHTML = `<label style="font-weight:700">Cómo enviarlo</label>
+    <div style="margin:4px 0 8px">
+      <label style="display:block"><input type="radio" name="pubModo" value="enlace" ${modo === "enlace" ? "checked" : ""} ${v.tiktok_url ? "" : "disabled"}>
+        <b>Enlace de TikTok</b> (recomendado: WhatsApp muestra la vista previa y las vistas suman en TikTok)</label>
+      <label style="display:block"><input type="radio" name="pubModo" value="video" ${modo === "video" ? "checked" : ""}>
+        <b>Video</b> (copia 720p, se ve sin salir de WhatsApp; el mensaje va de pie y también lleva el enlace)</label>
+      <small class="aviso">${avisoTk}</small></div>
+    <label style="font-weight:700">Grupos de destino</label>
+    <div style="max-height:150px;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:6px 10px">${chats.map(c =>
+      `<label style="display:block"><input type="checkbox" value="${esc(c)}" ${elegidos.includes(c) ? "checked" : ""}> ${esc(c)}</label>`).join("")}</div>`;
+  document.getElementById("pubNota").textContent = "El mensaje incluye «Míralo en TikTok» y el enlace de Spotify. " +
+    "El ensayo lo deja listo en cada grupo y lo descarta sin enviar.";
+  document.getElementById("pubMsgEt").textContent = "Mensaje que acompaña el video o el enlace";
+  resumen("whatsapp", `Video de TikTok «${esc(v.titulo)}» <small>(${esc(v.serie)})</small>`);
+  const pub = document.getElementById("pubPublicar");
+  pub.disabled = !wa.sesion; pub.title = wa.sesion ? "" : "Primero vincula WhatsApp";
+  const mandar = async ensayo => {
+    const grupos = [...document.querySelectorAll("#pubGrupos input:checked")].map(x => x.value);
+    if (!grupos.length) return aviso("Marca al menos un grupo");
+    try {
+      const modo = (document.querySelector("input[name=pubModo]:checked") || {}).value || "video";
+      await api("/api/whatsapp/video", { id, ensayo, grupos, modo, mensaje: document.getElementById("pubMsg").value });
+      dlg.close(); aviso(ensayo ? "Ensayo del video en marcha: no se envía nada" : "El bot está enviando el video");
+      setTimeout(cargarVideos, 1500);
+    } catch (e) { aviso("Error: " + e.message); }
+  };
+  document.getElementById("pubEnsayo").onclick = () => mandar(true);
+  pub.onclick = () => mandar(false);
+  document.getElementById("pubCancelar").onclick = () => dlg.close();
+  dlg.showModal();
+}
+
+function abrirPublicar(red, id) {
+  const p = DATOS.piezas.find(x => x.id === id), wa = DATOS.whatsapp, dlg = document.getElementById("pub");
+  const cfg = (red === "whatsapp" ? p.whatsapp_config : p.facebook_config) || {};
+  const aprobada = ["aprobada", "listo_automatico", "enviada_whatsapp"].includes(p.estado);
+  document.getElementById("pubTit").textContent = (red === "whatsapp" ? "Publicar en WhatsApp · " : "Publicar en Facebook · ") + p.titulo;
+  document.getElementById("pubImg").src = p.imagen || "";
+  document.getElementById("pubMsg").value = cfg.mensaje ?? p.texto ?? "";
+  if (red === "whatsapp") {
+    const elegidos = cfg.grupos || (wa.grupo ? [wa.grupo] : []);
+    const chats = [...new Set([...elegidos, ...(wa.chats || [])])];   // los marcados, primero
+    document.getElementById("pubGrupos").innerHTML = `<label style="font-weight:700">Grupos de destino</label>
+      <div style="max-height:150px;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:6px 10px">${chats.map(c =>
+        `<label style="display:block"><input type="checkbox" value="${esc(c)}" ${elegidos.includes(c) ? "checked" : ""}> ${esc(c)}</label>`).join("")
+        || "Pulsa «Actualizar chats» arriba para ver tus grupos."}</div>`;
+    document.getElementById("pubNota").textContent = "La imagen va como FOTO y este mensaje como su pie. " +
+      "El ensayo carga la foto con el mensaje en cada grupo y la descarta sin enviar.";
+  } else {
+    document.getElementById("pubGrupos").innerHTML = `<span class="aviso">Página: <b>${esc(DATOS.facebook.pagina || "sin elegir")}</b>
+      ${DATOS.facebook.sesion ? "" : " · falta iniciar sesión de Facebook"}</span>`;
+    document.getElementById("pubNota").textContent = "El ensayo llena la publicación en Facebook y se detiene antes de «Publicar».";
+  }
+  document.getElementById("pubMsgEt").textContent = "Mensaje que acompaña la imagen";
+  resumen(red, `Pieza «${esc(p.titulo)}» <small>(imagen ${esc(p.tipo || "")} · ${esc(p.id)})</small>`);
+  const pub = document.getElementById("pubPublicar");
+  pub.disabled = !aprobada; pub.title = aprobada ? "" : "Primero aprueba la pieza";
+  const mandar = async ensayo => {
+    const mensaje = document.getElementById("pubMsg").value;
+    const cuerpo = { id, ensayo, mensaje };
+    if (red === "whatsapp") {
+      cuerpo.grupos = [...document.querySelectorAll("#pubGrupos input:checked")].map(x => x.value);
+      if (!cuerpo.grupos.length) return aviso("Marca al menos un grupo");
+    }
+    try {
+      await api(red === "whatsapp" ? "/api/whatsapp" : "/api/facebook", cuerpo);
+      dlg.close();
+      aviso(ensayo ? "Ensayo en marcha: no se publica nada" : (red === "whatsapp" ? "El bot la está enviando" : "En cola: el Estudio la publica en Facebook"));
+      cargar();
+    } catch (e) { aviso("Error: " + e.message); }
+  };
+  document.getElementById("pubEnsayo").onclick = () => mandar(true);
+  pub.onclick = () => mandar(false);
+  document.getElementById("pubCancelar").onclick = () => dlg.close();
+  dlg.showModal();
+}
+const ETIQUETA = {
+  pendiente_aprobacion: "Pendiente de aprobación", aprobada: "Aprobada", listo_automatico: "Lista",
+  enviada_whatsapp: "Enviada a WhatsApp", rechazada: "Rechazada"
+};
+
+function aviso(t) {
+  const m = document.getElementById("msg"); m.textContent = t; m.style.display = "block";
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => m.style.display = "none", 2600);
+}
+
+async function api(ruta, datos) {
+  const r = await fetch(ruta, datos ? {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(datos)} : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "error");
+  return j;
+}
+
+async function comoJpg(img, id) {   // JPG sin transparencia: WhatsApp lo trata como foto, no como sticker
+  const im = new Image(); im.src = img.src; await im.decode();
+  const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  return new File([blob], `tazon_${id}.jpg`, { type: "image/jpeg" });
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function fbTexto(f) {
+  if (!f || !f.estado) return "";
+  const cuando = f.fecha ? " · " + f.fecha.replace("T", " ").slice(0, 16) : "";
+  const t = { en_cola: "Facebook: en cola en el Estudio…", publicando: "Facebook: publicando…", publicada: "✓ Publicada en Facebook",
+              ensayo_ok: "Facebook (ensayo): todo listo, no se publicó", error: "✗ Facebook: " + esc(f.error || "error") }[f.estado] || "Facebook: " + esc(f.estado);
+  return t + cuando + (f.pantallazo ? ` · <span title="${esc(f.pantallazo)}">pantallazo guardado</span>` : "");
+}
+
+function waTexto(w) {
+  if (!w || !w.estado) return "";
+  const cuando = w.fecha ? " · " + w.fecha.replace("T", " ").slice(0, 16) : "";
+  const t = { enviando: "WhatsApp: el bot está enviando…", enviada: "✓ Enviada al grupo de WhatsApp" + (w.chat ? " «" + esc(w.chat) + "»" : ""),
+              ensayo_ok: "WhatsApp (ensayo): todo listo en el grupo, no se envió", error: "✗ WhatsApp: " + esc(w.error || "error") }[w.estado] || "WhatsApp: " + esc(w.estado);
+  return t + cuando;
+}
+
+function pintarWhatsapp(wa) {
+  const div = document.getElementById("wa");
+  // el selector de grupo SIEMPRE se muestra (antes solo aparecía con sesión y la página no se refrescaba sola)
+  const chats = (wa.chats || []).filter(c => !c.startsWith("‪") && !c.includes("\n"));
+  const opciones = chats.map(c => `<option ${c === wa.grupo ? "selected" : ""}>${esc(c)}</option>`).join("");
+  div.innerHTML = `<span class="aviso">WhatsApp: ${wa.sesion ? "vinculado ✓" : "<b>sin vincular</b>"}${wa.ocupado ? " · bot: " + esc(wa.ocupado) + "…" : ""}</span>
+    <button class="sec" id="waLogin">${wa.sesion ? "Volver a vincular" : "Vincular WhatsApp"}</button>
+    <label>Grupo de destino</label><select id="waGrupo"><option value="">${chats.length ? "— elige el grupo —" : "— pulsa «Actualizar chats» —"}</option>${opciones}
+      ${wa.grupo && !chats.includes(wa.grupo) ? `<option selected>${esc(wa.grupo)}</option>` : ""}</select>
+    <button class="sec" id="waChats" ${wa.sesion ? "" : "disabled title='Primero vincula WhatsApp'"}>Actualizar chats</button>
+    ${wa.grupo ? `<span class="aviso">Se publica en: <b>${esc(wa.grupo)}</b></span>` : ""}`;
+  document.getElementById("waLogin").onclick = async () => {
+    try { await api("/api/whatsapp/login", {}); aviso("Se abre WhatsApp Web: escanea el QR o usa «Vincular con el número de teléfono» (15 min)"); setTimeout(cargar, 3000); }
+    catch (e) { aviso("Error: " + e.message); }
+  };
+  const ch = document.getElementById("waChats");
+  if (ch) ch.onclick = async () => { try { await api("/api/whatsapp/chats", {}); aviso("Leyendo chats…"); setTimeout(cargar, 8000); } catch (e) { aviso("Error: " + e.message); } };
+  const sel = document.getElementById("waGrupo");
+  if (sel) sel.onchange = async () => { await api("/api/whatsapp/grupo", { grupo: sel.value }); aviso("Grupo guardado: " + sel.value); };
+}
+
+function pintarFacebook(fb) {
+  const div = document.getElementById("fb");
+  if (fb.sesion && fb.pagina) { div.innerHTML = `<span class="aviso">Facebook: sesión iniciada · página <b>${esc(fb.pagina)}</b></span>`; return; }
+  div.innerHTML = `<span class="aviso">${fb.sesion ? "Facebook: falta elegir la página en Estudio TikTok → Ajustes." :
+    "Facebook: falta iniciar sesión (una sola vez, en el Chrome del bot; tú escribes la contraseña)."}</span>
+    ${fb.sesion ? "" : `<button class="sec" id="fbLogin">Iniciar sesión en Facebook</button>`}`;
+  const b = document.getElementById("fbLogin");
+  if (b) b.onclick = async () => {
+    try { await api("/api/facebook/login", {}); aviso("Se abre una ventana de Chrome: entra a Facebook ahí (tienes 20 min)"); }
+    catch (e) { aviso("Error: " + e.message); }
+  };
+}
+
+let refresco = null;
+async function cargar() {
+  const d = await api("/api/piezas");
+  DATOS = d;
+  if (!VIDEOS.length) cargarVideos();
+  pintarFacebook(d.facebook);
+  pintarWhatsapp(d.whatsapp);
+  clearTimeout(refresco);
+  if (d.whatsapp.ocupado || !d.whatsapp.sesion || d.piezas.some(p => (p.facebook && ["en_cola", "publicando"].includes(p.facebook.estado)) ||
+                                             (p.whatsapp && p.whatsapp.estado === "enviando"))) refresco = setTimeout(cargar, 5000);
+  document.getElementById("cada").value = d.cada_dias;
+  document.getElementById("modo").value = d.modo;
+  document.getElementById("resumen").textContent =
+    `Hoy ${d.hoy} · próxima pieza ${d.piezas.length ? d.piezas[d.piezas.length-1].fecha : "—"} · ${d.piezas.length} en la cola`;
+  const lista = document.getElementById("lista");
+  if (!d.piezas.length) { lista.innerHTML = `<section class="panel"><p>No hay piezas en la cola. Se generan solas según la configuración.</p></section>`; return; }
+  lista.innerHTML = d.piezas.map(p => `
+    <section class="panel pieza" data-id="${esc(p.id)}">
+      <div class="grid">
+        <div>
+          ${p.imagen ? `<img src="${esc(p.imagen)}" alt="${esc(p.titulo)}">` : `<p>Sin imagen</p>`}
+          <p class="aviso"><a class="boton" href="${esc(p.imagen)}" download="${esc(p.id)}.png">Descargar imagen</a></p>
+        </div>
+        <div>
+          <div class="fila" style="justify-content:space-between">
+            <h2 style="margin:0">${esc(p.titulo)}</h2>
+            <span class="estado ${esc(p.estado)}">${esc(ETIQUETA[p.estado] || p.estado)}</span>
+          </div>
+          <p class="aviso">${esc(p.tipo)} · pieza ${esc(p.id)}</p>
+          <div class="fila" style="margin-top:8px">
+            <label>Fecha</label>
+            <input type="date" class="fecha" value="${esc(p.fecha)}">
+            <button class="sec guardarFecha">Guardar fecha</button>
+          </div>
+          <label style="display:block;margin-top:10px">Texto</label>
+          <textarea class="texto">${esc(p.texto)}</textarea>
+          <div class="acciones">
+            <button class="ok aprobar">Aprobar</button>
+            <button class="no rechazar">Rechazar</button>
+            <button class="sec copiar">Copiar texto</button>
+            <button class="ok wabot" ${["aprobada", "listo_automatico", "enviada_whatsapp"].includes(p.estado) ? "" : "disabled title='Primero apruébala'"}>Publicar en WhatsApp</button>
+            <button class="sec waensayo" title="El bot deja la foto y el texto listos en el grupo y NO envía">Ensayo WhatsApp</button>
+            <button class="sec whatsapp" title="A mano: menú Compartir de Windows con la imagen y el texto">Compartir a mano</button>
+            <button class="sec enviado">Marcar enviada a WhatsApp</button>
+            <button class="ok facebook" ${["aprobada", "listo_automatico", "enviada_whatsapp"].includes(p.estado) ? "" : "disabled title='Primero apruébala'"}>Publicar en Facebook</button>
+            <button class="sec fbensayo" title="Llena la publicación en Facebook y se detiene antes de «Publicar»">Ensayo Facebook</button>
+            <button class="no borrar" title="La quita de la cola; los archivos quedan en salida\rotacion\_borradas">Borrar</button>
+          </div>
+          <p class="aviso waestado">${waTexto(p.whatsapp)}</p>
+          <p class="aviso fbestado">${fbTexto(p.facebook)}</p>
+          <div style="display:none">
+          </div>
+        </div>
+      </div>
+    </section>`).join("");
+}
+
+document.getElementById("guardarCfg").addEventListener("click", async () => {
+  try {
+    await api("/api/config", {cada_dias: Number(document.getElementById("cada").value), modo: document.getElementById("modo").value});
+    aviso("Configuración guardada"); cargar();
+  } catch (e) { aviso("No se pudo guardar: " + e.message); }
+});
+
+document.getElementById("lista").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const sec = b.closest(".pieza"); const id = sec.dataset.id;
+  try {
+    if (b.classList.contains("aprobar")) await api("/api/pieza", {id, estado: "aprobada"});
+    else if (b.classList.contains("rechazar")) await api("/api/pieza", {id, estado: "rechazada"});
+    else if (b.classList.contains("enviado")) await api("/api/pieza", {id, estado: "enviada_whatsapp"});
+    else if (b.classList.contains("guardarFecha")) await api("/api/pieza", {id, fecha: sec.querySelector(".fecha").value});
+    else if (b.classList.contains("borrar")) {
+      if (!confirm("¿Borrar esta pieza de la cola? (los archivos quedan en salida\\rotacion\\_borradas)")) return;
+      await api("/api/borrar", {id});
+    }
+    else if (b.classList.contains("whatsapp")) {
+      // Pegar una imagen copiada en WhatsApp la vuelve STICKER. Por eso se comparte como ARCHIVO JPG (foto normal):
+      // 1) menú Compartir de Windows (WhatsApp de escritorio) con imagen + texto; 2) si no hay, se descarga el JPG
+      //    y se abre WhatsApp Web con el texto: 📎 → «Fotos y videos» → elegir el JPG descargado.
+      const texto = sec.querySelector(".texto").value, img = sec.querySelector("img");
+      const archivo = await comoJpg(img, id);
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); aviso("Elige WhatsApp y el chat o grupo"); return; }
+        catch (err) { if (err.name === "AbortError") return; }
+      }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(archivo); a.download = archivo.name; a.click();
+      try { await navigator.clipboard.writeText(texto); } catch (_) {}
+      window.open("https://web.whatsapp.com/send?text=" + encodeURIComponent(texto), "_blank");
+      aviso(`Descargué ${archivo.name}: en WhatsApp usa 📎 → «Fotos y videos» y elígelo (no la pegues: se vuelve sticker)`);
+      return;
+    }
+    else if (b.classList.contains("wabot") || b.classList.contains("waensayo")) { abrirPublicar("whatsapp", id); return; }
+    else if (b.classList.contains("facebook") || b.classList.contains("fbensayo")) { abrirPublicar("facebook", id); return; }
+    else if (b.classList.contains("copiar")) { await navigator.clipboard.writeText(sec.querySelector(".texto").value); aviso("Texto copiado"); return; }
+    aviso("Guardado"); cargar();
+  } catch (err) { aviso("Error: " + err.message); }
+});
+
+cargar();
+</script>
+<script>/* menu Tazon */(function(){var s=document.createElement("script");s.src="http://"+(location.hostname||"127.0.0.1")+":9000/tazon/menu.js";s.defer=true;document.head.appendChild(s)})()</script>
+</body>
+</html>

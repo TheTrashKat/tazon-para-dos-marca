@@ -53,6 +53,8 @@ body{margin:0;display:flex;height:100vh;font:600 14px Barlow,system-ui,sans-seri
   <h2>Exportar</h2>
   <button id="exportar">Copiar configuración (JSON)</button>
   <button id="png">Descargar PNG (1080×1350 por imagen)</button>
+  <button id="aprobar" style="display:none">Enviar a aprobación (Publicaciones)</button>
+  <p id="aprobarMsg" style="font-size:12px;opacity:.85;display:none"></p>
   <p style="font-size:12px;opacity:.7">Para guardar la imagen: captura la vista previa o usa Ctrl+P.</p>
 </div>
 <div id="vista"></div>
@@ -139,6 +141,46 @@ async function descargarPng(){
   }
 }
 
+// Enviar a la cola de Publicaciones (http://127.0.0.1:8790) como «pendiente de aprobación».
+// Solo existe cuando el editor se abre desde este PC (no en GitHub Pages).
+const LOCAL = ['127.0.0.1','localhost'].includes(location.hostname);
+function textoPublicacion(){
+  const l = [`${S.invita} 🎲`, `${S.titulo} · ${S.subtitulo}`.toUpperCase(), ''];
+  S.mesas.forEach(m => {
+    l.push(`▸ ${m.nombre}${m.tipo ? ' (' + m.tipo + ')' : ''}${m.hora ? ' · ' + m.hora : ''}`);
+    if (m.desc) l.push(`  ${m.desc}`);
+    const extra = [m.nivel, m.buscamos ? `Buscamos ${m.buscamos} players` : '', m.master && m.master !== '[MÁSTER]' ? `Máster: ${m.master}` : ''].filter(Boolean);
+    if (extra.length) l.push(`  ${extra.join(' · ')}`);
+  });
+  l.push('', `📅 ${S.info}`, `📍 ${S.lugar}`, `📲 Info e inscripciones: ${S.contacto}`, '', '@tazonparados');
+  return l.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
+}
+async function enviarAprobacion(){
+  const b = document.getElementById('aprobar'), msg = document.getElementById('aprobarMsg');
+  const piezas = [...document.querySelectorAll('.pz')];
+  b.disabled = true; msg.style.display = 'block'; msg.textContent = 'Generando y enviando…';
+  const ids = [];
+  try {
+    for (let i = 0; i < piezas.length; i++){
+      const pieza = piezas[i].querySelector('.pieza'), prev = pieza.style.transform;
+      pieza.style.transform = 'none';
+      let png;
+      try { png = await htmlToImage.toPng(pieza, { width:1080, height:1350, pixelRatio:1, cacheBust:true }); }
+      finally { pieza.style.transform = prev; }
+      const r = await fetch('http://127.0.0.1:8790/api/nueva_pieza', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ png, texto: textoPublicacion(), tipo:'mesas', origen:'editor de mesas',
+          titulo: `${S.subtitulo}${piezas.length > 1 ? ` (${i+1} de ${piezas.length})` : ''}` }) });
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || r.status);
+      ids.push(j.id);
+    }
+    msg.innerHTML = `✓ ${ids.length} imagen(es) en la cola como <b>pendiente de aprobación</b>. Revísalas en Publicaciones (:8790).`;
+  } catch(e){
+    msg.textContent = '✗ No se pudo enviar: ' + (e.message || e) + '. ¿Está encendido Publicaciones (:8790)?';
+  }
+  b.disabled = false;
+}
+
 const GENERALES = ['invita','titulo','subtitulo','info','lugar','contacto','logo','modo'];
 function leerGenerales(){
   for (const id of GENERALES) S[id] = document.getElementById(id).value;
@@ -151,6 +193,7 @@ function enlazar(){
   document.getElementById('foto').addEventListener('change', e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ S.foto=r.result; dibujar(); }; r.readAsDataURL(f); });
   document.getElementById('addMesa').addEventListener('click', ()=>{ const n=S.mesas.length+1; S.mesas.push({num:String(n).padStart(2,'0'), nombre:'Nueva mesa', tipo:'Campaña', hora:'', buscamos:'', desc:'Descripción de la mesa.', nivel:'NIVEL', master:'[MÁSTER]', color:'#55C4BF', qr:'', grupo:true}); pintarMesas(); dibujar(); });
   document.getElementById('png').addEventListener('click', descargarPng);
+  if (LOCAL) { const b = document.getElementById('aprobar'); b.style.display = ''; b.addEventListener('click', enviarAprobacion); }
   document.getElementById('exportar').addEventListener('click', ()=>{ const c = JSON.stringify({...S, foto: S.foto?'[imagen]':''}, null, 2); navigator.clipboard?.writeText(c); alert('Configuración copiada.'); });
 }
 const COLOR_NOMBRE = {sol:'#FFE600', coral:'#E07D84', musgo:'#7FA68C', turquesa:'#55C4BF', crema:'#F7F2E8'};
@@ -213,6 +256,15 @@ function pintarMesas(){
     cont.appendChild(d);
   });
 }
+// Datos que manda la herramienta Mesas (:8790/mesas) en la URL: #datos=<base64 de JSON>
+try {
+  const h = location.hash.match(/datos=([^&]+)/);
+  if (h) {
+    const d = JSON.parse(decodeURIComponent(escape(atob(h[1]))));
+    for (const k of ['invita','titulo','subtitulo','info','lugar','contacto']) if (d[k]) S[k] = d[k];
+    if (Array.isArray(d.mesas) && d.mesas.length) S.mesas = d.mesas;
+  }
+} catch (e) { console.warn('datos de la URL no válidos', e); }
 // valores iniciales
 for (const id of GENERALES) document.getElementById(id).value = S[id];
 document.getElementById('qrUrl').value = S.qrUrl; document.getElementById('qrTexto').value = S.qrTexto; document.getElementById('qrOn').checked = S.qrOn;

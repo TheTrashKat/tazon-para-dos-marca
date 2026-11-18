@@ -1,0 +1,9 @@
+{
+  "_nota": "Configuración del procesador de imágenes. Las imágenes que caigan en carpeta_entrada se analizan con la IA local y quedan pendientes de aprobación.",
+  "carpeta_entrada": "D:\\tazon-para-dos-marca\\entrada",
+  "intervalo_segundos": 10,
+  "ollama_url": "http://127.0.0.1:11434",
+  "modelo_vision": "gemma4:26b-a4b-it-qat",
+  "_nota_modelo": "Probado 2026-11-13: gemma4 (más rápido, menos invenciones) frente a qwen3.6:35b.",
+  "timeout_segundos": 600
+}

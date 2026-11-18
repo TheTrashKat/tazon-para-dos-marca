@@ -1,0 +1,42 @@
+{
+ "por_defecto": "clasica",
+ "plantillas": [
+  {
+   "id": "clasica",
+   "nombre": "Clásica",
+   "descripcion": "La composición de siempre: sello + nombre arriba a la izquierda, gancho en dos recortes, subtítulos karaoke, onda de progreso y tarjeta «Escúchalo completo en Spotify». Colores según el modo del clip (Tazón o Tinieblas).",
+   "hereda": null,
+   "modo": "auto",
+   "por_defecto": true,
+   "usa_datos": false
+  },
+  {
+   "id": "comunidad",
+   "nombre": "Comunidad (logo del servidor grande)",
+   "descripcion": "Como «discord», pero el logo de la comunidad donde se grabó se ve grande: presentación al inicio («UNA PARTIDA DE LA COMUNIDAD · MYTHOS»), chip con el logo más grande durante el clip y, en el cierre, el sello de Tazón y el logo de la comunidad lado a lado. Sin datos sale igual que la clásica.",
+   "hereda": "discord",
+   "modo": "auto",
+   "por_defecto": false,
+   "usa_datos": true
+  },
+  {
+   "id": "discord",
+   "nombre": "Discord (con datos de la partida)",
+   "descripcion": "Como la clásica, pero si el bot de Discord dejó datos de la partida muestra un chip con el icono del servidor, la campaña y cuántos jugaron (arriba, bajo el sello) y, en el cierre, el grupo y la fecha y los avatares con el nombre de cada jugador (el máster con borde de color). Sin datos sale igual que la clásica.",
+   "hereda": "clasica",
+   "modo": "auto",
+   "por_defecto": false,
+   "usa_datos": true
+  },
+  {
+   "id": "oscura",
+   "nombre": "Oscura (siempre Tinieblas)",
+   "descripcion": "La misma composición que la clásica, pero siempre con la paleta Tinieblas (noche, pergamino, vela, sangre) y el sello de Tinieblas, aunque el clip sea del modo Tazón.",
+   "hereda": "clasica",
+   "modo": "tinieblas",
+   "por_defecto": false,
+   "usa_datos": false
+  }
+ ],
+ "_nota": "Lo reescribe plantillas_video.py --vistas (Estudio TikTok). Puedes cambiar a mano «por_defecto»; la lista se rehace sola."
+}

@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Espejo de Sangre» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_espejo_de_sangre",
+ "nombre": "Estilo · Espejo de Sangre",
+ "descripcion": "Estilo audaz para juegos de vampiros o horror personal; usa contrastes agresivos para captar la atención inmediata en el scroll.",
+ "hereda": "comunidad",
+ "modo": "tinieblas",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/BarlowCondensed-ExtraBold.ttf",
+   "nombre": "Barlow Condensed ExtraBold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-SemiBoldItalic.ttf",
+   "nombre": "Barlow SemiBold Italic"
+  }
+ },
+ "paletas": {
+  "tinieblas": {
+   "texto": "tinieblas.luna",
+   "activo": "#FF0000",
+   "acento": "tinieblas.sangre",
+   "bloque": "#1A1A1A",
+   "etiqueta": "tinieblas.vela",
+   "sombra2": "tinieblas.sangre",
+   "gancho_borde2": "#FF0000",
+   "voces": [
+    "tinieblas.luna",
+    "#1A1A1A",
+    "tinieblas.sangre"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 140,
+   "max_palabras": 1
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": 5
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": -3
+    }
+   ]
+  }
+ }
+}

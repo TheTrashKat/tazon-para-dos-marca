@@ -5,3 +5,16 @@ Thumbs.db
 desktop.ini
 editor/_tmp/
 salida/
+
+# Carpeta de entrada del procesador (fotos sin revisar; pueden tener personas)
+entrada/
+
+# bot de WhatsApp: perfil de Chrome con la sesión y salidas locales (NUNCA subir)
+.whatsapp_navegador/
+salida/whatsapp/
+tools/whatsapp.json
+
+# respaldos de agentes y accesos directos (2026-11-18)
+*.bak
+*.bak-*
+*.lnk

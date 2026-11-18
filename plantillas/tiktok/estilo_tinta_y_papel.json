@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Tinta y Papel» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_tinta_y_papel",
+ "nombre": "Estilo · Tinta y Papel",
+ "descripcion": "Mantiene la identidad de marca pura; funciona para clips de reglas o explicaciones lúdicas de la sesión.",
+ "hereda": "comunidad",
+ "modo": "tazon",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/BarlowCondensed-ExtraBold.ttf",
+   "nombre": "Barlow Condensed ExtraBold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-SemiBold.ttf",
+   "nombre": "Barlow SemiBold"
+  }
+ },
+ "paletas": {
+  "tazon": {
+   "texto": "tazon.cream",
+   "activo": "tazon.sun",
+   "acento": "tazon.coral",
+   "bloque": "tazon.teal",
+   "etiqueta": "tazon.sun",
+   "sombra2": "tazon.coral",
+   "gancho_borde2": "tazon.sun",
+   "voces": [
+    "tazon.cream",
+    "tazon.teal",
+    "tazon.coral"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 120,
+   "max_palabras": 2
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": -3
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": 2
+    }
+   ]
+  }
+ }
+}

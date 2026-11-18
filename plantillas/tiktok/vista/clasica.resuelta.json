@@ -1,0 +1,347 @@
+{
+ "version": 1,
+ "id": "clasica",
+ "nombre": "Clásica",
+ "descripcion": "La composición de siempre: sello + nombre arriba a la izquierda, gancho en dos recortes, subtítulos karaoke, onda de progreso y tarjeta «Escúchalo completo en Spotify». Colores según el modo del clip (Tazón o Tinieblas).",
+ "lienzo": {
+  "ancho": 1080,
+  "alto": 1920,
+  "fps": 30
+ },
+ "zonas_seguras": {
+  "arriba": 250,
+  "abajo": 420,
+  "derecha": 140,
+  "margen": 60
+ },
+ "modo": "auto",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/BarlowCondensed-ExtraBold.ttf",
+   "nombre": "Barlow Condensed ExtraBold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  }
+ },
+ "paletas": {
+  "tazon": {
+   "fondo": "tazon.ink",
+   "contorno": "tazon.ink",
+   "texto": "tazon.cream",
+   "activo": "tazon.sun",
+   "acento": "tazon.coral",
+   "bloque": "tazon.teal",
+   "etiqueta": "tazon.sun",
+   "sombra2": "tazon.coral",
+   "voces": [
+    "tazon.cream",
+    "tazon.teal",
+    "tazon.coral"
+   ],
+   "chip": "tazon.ink@200",
+   "punto": "tazon.cream@18",
+   "gancho_sombra1": "tazon.ink",
+   "gancho_borde2": "tazon.cream",
+   "logo": "assets/logo/png/sello.png"
+  },
+  "tinieblas": {
+   "fondo": "tinieblas.noche",
+   "contorno": "tinieblas.abismo",
+   "texto": "tinieblas.pergamino",
+   "activo": "tinieblas.vela",
+   "acento": "tinieblas.sangre",
+   "bloque": "tinieblas.musgo_profundo",
+   "etiqueta": "tinieblas.vela",
+   "sombra2": "tinieblas.sangre",
+   "voces": [
+    "tinieblas.pergamino",
+    "tinieblas.coral_ceniza",
+    "tinieblas.musgo"
+   ],
+   "chip": "tinieblas.abismo@205",
+   "punto": "tinieblas.pergamino@16",
+   "gancho_sombra1": "tinieblas.sangre",
+   "gancho_borde2": "tinieblas.vela",
+   "logo": "assets/logo/tinieblas/sello-tinieblas.svg"
+  }
+ },
+ "capas": {
+  "marca": {
+   "visible": true,
+   "x": 48,
+   "y": 266,
+   "anclaje": "arriba-izquierda",
+   "opacidad": 1.0,
+   "aparece": 0,
+   "dura": null,
+   "logo": "logo",
+   "logo_tam": 64,
+   "relleno": 8,
+   "separacion": 14,
+   "relleno_der": 24,
+   "fondo": "chip",
+   "titulo": "TAZÓN PARA DOS",
+   "titulo_fuente": "titular",
+   "titulo_tam": 40,
+   "titulo_color": "texto",
+   "titulo_y": 6,
+   "subtitulo": "{SERIE} · EP. {EPISODIO}",
+   "subtitulo_sin_episodio": "{SERIE}",
+   "subtitulo_reserva": "PODCAST DE ROL",
+   "subtitulo_fuente": "texto",
+   "subtitulo_tam": 22,
+   "subtitulo_color": "etiqueta",
+   "subtitulo_y": 50,
+   "espaciado": 0.12
+  },
+  "gancho": {
+   "visible": true,
+   "aparece": 0,
+   "dura": 2.0,
+   "entrada": 0.2,
+   "salida": 0.25,
+   "escala_inicial": 0.9,
+   "rebote": 0.04,
+   "y": 470,
+   "centro_x": 500,
+   "ancho_max": 810,
+   "solape": 14,
+   "desplazamientos_x": [
+    -18,
+    18
+   ],
+   "fuente": "titular",
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": 3
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": -2
+    }
+   ],
+   "recorte": {
+    "relleno_x": 0.28,
+    "relleno_y": 0.2,
+    "radio": 10,
+    "grosor_borde": 6
+   },
+   "destellos": [
+    {
+     "x": 120,
+     "y": 440,
+     "r": 44,
+     "color": "activo"
+    },
+    {
+     "x": 880,
+     "bajo_texto": 30,
+     "r": 32,
+     "color": "texto"
+    }
+   ]
+  },
+  "subtitulos": {
+   "visible": true,
+   "fuente": "titular",
+   "tam": 120,
+   "base_y": 1400,
+   "margen_izq": 60,
+   "margen_der": 140,
+   "color": "texto",
+   "activo": "activo",
+   "contorno_color": "contorno",
+   "contorno": 7,
+   "sombra": 6,
+   "espaciado": 1,
+   "color_por_voz": true,
+   "voces": "voces",
+   "max_palabras": 3,
+   "max_caracteres": 15,
+   "pausa_corte": 0.45,
+   "permanencia": 0.5,
+   "pop_escala": 86,
+   "pop_ms": 90
+  },
+  "onda": {
+   "visible": true,
+   "x0": 60,
+   "x1": 920,
+   "y": 1448,
+   "alto": 40,
+   "barras": 64,
+   "ancho_barra": 0.55,
+   "alto_min": 5,
+   "color_on": "activo",
+   "color_off": "texto@110",
+   "sombra": "contorno@150",
+   "sombra_d": 2,
+   "opacidad": 1.0
+  },
+  "cierre": {
+   "tipo": "tarjeta",
+   "video": "video/cierre_9x16.mp4",
+   "duracion": 2.4,
+   "fundido": 0.3,
+   "escala": 1.1,
+   "acercamiento": 0.035,
+   "centro_x": 500,
+   "logo": "logo",
+   "logo_tam": 230,
+   "logo_y": 330,
+   "linea1": {
+    "texto": "ESCÚCHALO COMPLETO",
+    "y": 600,
+    "tam": 128,
+    "ancho_max": 840,
+    "color": "texto",
+    "sombra": "acento",
+    "sombra_d": 8,
+    "interlineado": 1.08
+   },
+   "linea2": {
+    "texto": "EN SPOTIFY.",
+    "tam": 118,
+    "fondo": "activo",
+    "color": "contorno",
+    "sombra": "acento",
+    "giro": 2,
+    "espacio_despues": 40
+   },
+   "titulo_episodio": {
+    "visible": true,
+    "tam": 54,
+    "interlinea": 66,
+    "max_lineas": 3,
+    "ancho_max": 800,
+    "color": "texto"
+   },
+   "etiqueta": {
+    "visible": true,
+    "partes": [
+     "{SERIE}",
+     "EPISODIO {EPISODIO}"
+    ],
+    "separador": " · ",
+    "tam": 30,
+    "minimo": 22,
+    "ancho_max": 800,
+    "color": "etiqueta",
+    "espaciado": 0.12,
+    "dy": 22,
+    "avance": 80
+   },
+   "usuario": {
+    "visible": true,
+    "texto": "@tazonparados",
+    "tam": 38,
+    "color": "texto",
+    "dy": 30,
+    "y_min": 1360
+   },
+   "enlace": {
+    "visible": false,
+    "texto": "{SPOTIFY_CORTO}",
+    "tam": 30,
+    "color": "texto",
+    "dy": 64
+   }
+  },
+  "fondo": {
+   "bloque_y": 0.8,
+   "angulo": 4,
+   "bloque_color": "bloque",
+   "franja": 14,
+   "franja_color": "activo",
+   "puntos": {
+    "paso": 22,
+    "r": 1.6,
+    "color": "punto"
+   },
+   "esquina": {
+    "tam": 230,
+    "color1": "activo",
+    "color2": "acento",
+    "proporcion": 0.55
+   },
+   "logo": "logo",
+   "logo_tam": 420,
+   "logo_y": 0.53
+  }
+ },
+ "extras": [],
+ "_modos": [
+  "tazon",
+  "tinieblas"
+ ],
+ "_cajas": {
+  "tazon": {
+   "subtitulos": [
+    60,
+    1274,
+    940,
+    1400
+   ],
+   "marca": [
+    48,
+    266,
+    512,
+    346
+   ],
+   "gancho": [
+    76,
+    396,
+    950,
+    869
+   ],
+   "onda": [
+    60,
+    1448,
+    920,
+    1488
+   ]
+  },
+  "tinieblas": {
+   "subtitulos": [
+    60,
+    1274,
+    940,
+    1400
+   ],
+   "marca": [
+    48,
+    266,
+    512,
+    346
+   ],
+   "gancho": [
+    76,
+    396,
+    950,
+    869
+   ],
+   "onda": [
+    60,
+    1448,
+    920,
+    1488
+   ]
+  }
+ },
+ "_usa_datos": false,
+ "_t_vista": 1.0,
+ "_t_vista_datos": 2.6
+}

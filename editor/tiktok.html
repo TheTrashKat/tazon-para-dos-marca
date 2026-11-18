@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plantillas de video TikTok · Tazón para Dos</title>
+<link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../brand/tokens.css">
+<style>
+  @font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url('../tools/fonts/BarlowCondensed-ExtraBold.ttf'); }
+  @font-face { font-family: 'Barlow'; font-weight: 500; src: url('../tools/fonts/Barlow-Medium.ttf'); }
+  @font-face { font-family: 'Barlow'; font-weight: 700; src: url('../tools/fonts/Barlow-Bold.ttf'); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Barlow', system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 20px; background: var(--teal); background-image: var(--dots); border-bottom: 4px solid var(--ink); }
+  header img { height: 48px; }
+  header h1 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 30px; margin: 0; text-transform: uppercase; }
+  header a { margin-left: auto; color: var(--ink); font-weight: 700; }
+  .app { display: grid; grid-template-columns: 230px 400px 1fr; min-height: calc(100vh - 80px); }
+  nav { border-right: 3px solid var(--ink); padding: 12px; background: var(--cream); }
+  nav .group { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; text-transform: uppercase; font-size: 18px; margin: 6px 4px 8px; }
+  nav button { display: block; width: 100%; text-align: left; font: 600 15px 'Barlow', sans-serif; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+  nav button small { display: block; color: var(--muted); font-size: 11px; }
+  nav button.active { background: var(--sun); box-shadow: 4px 4px 0 var(--ink); }
+  aside { border-right: 3px solid var(--ink); padding: 16px; overflow-y: auto; max-height: calc(100vh - 80px); }
+  aside h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 28px; text-transform: uppercase; margin: 0; }
+  aside h3 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 19px; text-transform: uppercase; margin: 18px 0 4px; border-top: 2px solid var(--ink); padding-top: 10px; }
+  .desc { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
+  .f { display: grid; grid-template-columns: 130px 1fr; gap: 6px; align-items: center; margin: 5px 0; }
+  .f label { font-weight: 700; font-size: 13px; }
+  .f input, .f select { width: 100%; font: 500 15px 'Barlow', sans-serif; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); }
+  .f input[type=checkbox] { width: auto; }
+  .ayuda { font-size: 12px; color: var(--muted); margin: -2px 0 6px 136px; }
+  textarea#json { width: 100%; min-height: 260px; font: 12px/1.35 Consolas, monospace; border: 2px solid var(--ink); border-radius: 10px; padding: 8px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .actions button { font: 700 13px 'Barlow', sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; }
+  .actions .primary { background: var(--sun); box-shadow: 4px 4px 0 var(--ink); }
+  #estado { font-size: 13px; min-height: 18px; margin-top: 8px; }
+  #estado.mal { color: #b3263c; font-weight: 700; }
+  main { padding: 20px; background: #ede8df; overflow: auto; }
+  .modos { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+  .modos button { font: 700 13px 'Barlow', sans-serif; padding: 6px 12px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; cursor: pointer; }
+  .modos button.active { background: var(--ink); color: var(--cream); }
+  .modos label { font-size: 13px; font-weight: 600; display: flex; gap: 4px; align-items: center; }
+  .lienzos { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 34px; row-gap: 40px; }
+  .lienzo { position: relative; width: 360px; aspect-ratio: 9 / 16; border: 3px solid var(--ink); box-shadow: 8px 8px 0 rgba(40,32,59,.25); background: #222 center / cover no-repeat; }
+  .lienzo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lienzo .tit { position: absolute; top: -26px; left: 0; font: 800 17px 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+  .nota { font-size: 13px; color: var(--muted); max-width: 760px; line-height: 1.45; margin-top: 16px; }
+  code { background: #fff; border: 1px solid #d8d1c5; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  .cond { border: 2px solid var(--ink); border-radius: 10px; padding: 6px 8px; margin: 6px 0; background: #fff; }
+  .cond b { font-size: 13px; }
+  .cond .fila { display: grid; grid-template-columns: 44px 1fr; gap: 4px; align-items: center; margin-top: 4px; }
+  .cond .fila span { font: 700 11px 'Barlow', sans-serif; text-transform: uppercase; color: var(--muted); }
+  .cond input { width: 100%; font: 13px Consolas, monospace; padding: 3px 6px; border: 2px solid var(--ink); border-radius: 6px; }
+  .cond input.mal { border-color: #b3263c; background: #fbe9ec; }
+  .chips { display: inline-flex; gap: 4px; margin-left: 6px; }
+  .chip { font: 700 10px 'Barlow', sans-serif; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; border: 1.5px solid var(--ink); }
+  .chip.si { background: #55C4BF; } .chip.no { background: #ede8df; color: #8a8378; text-decoration: line-through; }
+  .marc { font-size: 12px; margin: 4px 0 8px; line-height: 1.35; }
+  .marc code { font-size: 11px; }
+  .marc .r { display: block; margin-left: 10px; color: var(--muted); }
+  .marc .r i { color: var(--ink); font-style: normal; font-weight: 700; }
+  .add { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .add button { font: 700 12px 'Barlow', sans-serif; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; cursor: pointer; }
+  #probarRes { font-size: 12px; margin-top: 4px; }
+  @media (max-width: 1100px) { .app { grid-template-columns: 1fr; } nav, aside { border-right: 0; border-bottom: 3px solid var(--ink); max-height: none; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="../assets/logo/logotipo-horizontal.svg" alt="Tazón para Dos">
+  <h1>Plantillas de video TikTok</h1>
+  <a href="index.html">Editor de plantillas</a>
+</header>
+<div class="app">
+  <nav><div class="group">Plantillas 9:16</div><div id="lista"></div></nav>
+  <aside>
+    <h2 id="nombre">…</h2>
+    <div class="desc" id="desc"></div>
+    <div id="form"></div>
+    <h3>Datos de la partida (bot de Discord)</h3>
+    <div class="desc">Capas que salen o no según los datos de la partida: <code>si</code> = solo si se cumple, <code>si_no</code> = solo si NO se cumple.
+      Al lado, si se dibujaría <b>con</b> los datos de ejemplo (<a href="../plantillas/tiktok/sesion_ejemplo/sesion_ejemplo.json" target="_blank">sesion_ejemplo.json</a>, ficticios) y <b>sin</b> datos.
+      Lenguaje: <code>jugadores</code>, <code>servidor.icono</code>, <code>grupo == 'mythos'</code>, <code>jugadores &gt;= 2</code>, <code>'Ana' in jugadores</code>, <code>not</code>, <code>and</code>, <code>or</code>.</div>
+    <div id="conds"></div>
+    <div class="f"><label for="probar">Probar condición</label><input id="probar" placeholder="p. ej. jugadores >= 2 and servidor.icono" style="font-family:Consolas,monospace"></div>
+    <div id="probarRes" class="ayuda"></div>
+    <h3>Marcadores en los textos</h3>
+    <div class="desc"><code>{grupo}</code> <code>{campana}</code> <code>{servidor}</code> <code>{canal}</code> <code>{jugadores}</code> <code>{jugadores_n}</code> <code>{master}</code> <code>{fecha}</code> <code>{titulo}</code> <code>{serie}</code> <code>{episodio}</code>… En MAYÚSCULA salen en mayúsculas; valor por defecto: <code>{grupo|Tazón para Dos}</code>. Si falta un dato sin valor por defecto, ese texto no se muestra.</div>
+    <div id="marcs"></div>
+    <h3>Añadir capa con datos</h3>
+    <div class="desc">Se agrega a <code>extras</code> (edítala en el JSON). La imagen de la derecha cambia cuando guardas la plantilla y rehaces las vistas.</div>
+    <div class="add"><button onclick="agregar('chip')">+ chip (icono + texto)</button><button onclick="agregar('avatares')">+ avatares</button><button onclick="agregar('imagen')">+ imagen @dato</button><button onclick="agregar('texto')">+ texto con marcadores</button><button onclick="agregar('chat')">+ chat</button></div>
+    <h3>JSON completo</h3>
+    <div class="desc">Lo que va en <code id="ruta">plantillas/tiktok/…</code>. Edita aquí o en los campos de arriba (se sincronizan).</div>
+    <textarea id="json" spellcheck="false"></textarea>
+    <div class="actions">
+      <button class="primary" onclick="descargar()">Descargar JSON</button>
+      <button onclick="copiar()">Copiar JSON</button>
+      <button onclick="nueva()">Duplicar como nueva</button>
+      <button onclick="seleccionar(ACT)">Deshacer cambios</button>
+    </div>
+    <div id="estado"></div>
+  </aside>
+  <main>
+    <div class="modos" id="modos"></div>
+    <div class="lienzos">
+      <div class="lienzo" id="lzClip"><span class="tit" id="titClip">Clip (t = 1 s)</span><svg id="svClip" viewBox="0 0 1080 1920"></svg></div>
+      <div class="lienzo" id="lzCierre"><span class="tit">Cierre</span><svg id="svCierre" viewBox="0 0 1080 1920"></svg></div>
+    </div>
+    <div class="nota">
+      <b>Cómo se usa.</b> La imagen es el render real de la plantilla guardada (Pillow + libass, el mismo código que hace los videos).
+      Los recuadros muestran dónde cae cada capa; si cambias una posición aquí, el recuadro punteado muestra dónde quedaría.
+      Para guardarla: descarga el JSON y ponlo en <code>D:\TAZON_PARA_DOS\marca\plantillas\tiktok\&lt;id&gt;.json</code>, luego rehaz las
+      vistas con <code>python -I D:\TAZON_PARA_DOS\podcast\tiktok\etapas\plantillas_video.py --vistas</code> y recarga esta página.
+      Cada clip elige plantilla en el Estudio TikTok (detalle del clip → «Plantilla de video») y se aplica al renderizar.
+      La plantilla por defecto está en <code>indice.json</code> («por_defecto»). Zonas sombreadas = interfaz de TikTok (arriba 250, abajo 420, botones a la derecha).
+      Ayuda de cada campo: <a href="../plantillas/tiktok/formato.json" target="_blank">formato.json</a>.
+      <br><b>Con datos de la partida.</b> Las plantillas que usan datos del bot de Discord (marcadas con ⧉: condiciones <code>si</code>, marcadores como <code>{grupo}</code>, imágenes <code>@servidor.icono</code>, avatares)
+      tienen dos vistas: «Sin datos» (como sale hoy un clip sin datos) y «Con datos de ejemplo» (con el juego de datos ficticio del kit, tomada en t = 2,6 s, cuando ya pasó el gancho).
+    </div>
+  </main>
+</div>
+<script>
+const BASE = '../plantillas/tiktok/';
+let IND = null, FMT = null, ACT = null, RAW = null, RES = null, MODO = null, VER = Date.now(), DATOS = false, SES = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function js(u) { const r = await fetch(u + '?v=' + VER, {cache: 'no-store'}); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); }
+
+// campos rápidos: [ruta, etiqueta, tipo, opciones]
+const ANCLAJES = ['arriba-izquierda','arriba-centro','arriba-derecha','centro-izquierda','centro','centro-derecha','abajo-izquierda','abajo-centro','abajo-derecha'];
+const CAMPOS = [
+  ['General', [['modo','Modo de color','sel',['auto','tazon','tinieblas']]]],
+  ['Logo / marca', [['capas.marca.visible','Visible','bool'],['capas.marca.x','x','num'],['capas.marca.y','y','num'],
+    ['capas.marca.anclaje','Anclaje','sel',ANCLAJES],['capas.marca.logo_tam','Tamaño del logo','num'],['capas.marca.opacidad','Opacidad','num'],
+    ['capas.marca.titulo','Texto','txt'],['capas.marca.subtitulo','Segunda línea','txt']]],
+  ['Gancho', [['capas.gancho.visible','Visible','bool'],['capas.gancho.y','y','num'],['capas.gancho.centro_x','Centro x','num'],['capas.gancho.dura','Dura (s)','num']]],
+  ['Subtítulos', [['capas.subtitulos.visible','Visible','bool'],['capas.subtitulos.tam','Tamaño','num'],['capas.subtitulos.base_y','Base y','num'],['capas.subtitulos.max_palabras','Máx. palabras','num']]],
+  ['Onda', [['capas.onda.visible','Visible','bool'],['capas.onda.y','y','num'],['capas.onda.alto','Alto','num']]],
+  ['Cierre', [['capas.cierre.tipo','Tipo','sel',['tarjeta','video']],['capas.cierre.duracion','Duración (s)','num'],
+    ['capas.cierre.linea1.texto','Línea 1','txt'],['capas.cierre.linea2.texto','Línea 2','txt'],['capas.cierre.usuario.texto','Usuario','txt'],
+    ['capas.cierre.enlace.visible','Enlace Spotify','bool']]],
+];
+function get(o, ruta) { return ruta.split('.').reduce((a, k) => a == null ? undefined : a[k], o); }
+function set(o, ruta, v) { const ks = ruta.split('.'); let a = o; ks.slice(0, -1).forEach(k => { if (typeof a[k] !== 'object' || a[k] === null) a[k] = {}; a = a[k]; }); a[ks.at(-1)] = v; }
+// valor efectivo: lo editado (RAW) o lo heredado (RES)
+function efectivo(ruta) { const v = get(RAW, ruta); return v === undefined ? get(RES, ruta) : v; }
+
+async function iniciar() {
+  try { IND = await js(BASE + 'indice.json'); } catch (e) { $('#lista').textContent = 'Falta indice.json: corre plantillas_video.py --vistas'; return; }
+  try { FMT = await js(BASE + 'formato.json'); } catch (e) { FMT = {}; }
+  try { SES = await js(BASE + 'sesion_ejemplo/sesion_ejemplo.json'); } catch (e) { SES = null; }
+  $('#lista').innerHTML = IND.plantillas.map(p => `<button data-id="${esc(p.id)}" onclick="seleccionar('${esc(p.id)}')">${esc(p.nombre)}${p.por_defecto ? ' ★' : ''}${p.usa_datos ? ' ⧉' : ''}<small>${esc(p.id)}${p.hereda ? ' · hereda de ' + esc(p.hereda) : ''}</small></button>`).join('');
+  const q = new URLSearchParams(location.search).get('p');
+  seleccionar(IND.plantillas.some(p => p.id === q) ? q : IND.por_defecto);
+}
+async function seleccionar(id) {
+  ACT = id;
+  document.querySelectorAll('#lista button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  RAW = await js(BASE + id + '.json');
+  try { RES = await js(BASE + 'vista/' + id + '.resuelta.json'); } catch (e) { RES = {capas: {}, _modos: [], _cajas: {}}; }
+  MODO = (RES._modos || [])[0] || 'tazon';
+  if (!RES._usa_datos) DATOS = false;
+  $('#nombre').textContent = RAW.nombre || id;
+  $('#desc').textContent = (RAW.descripcion || '') + (IND.por_defecto === id ? ' (Plantilla por defecto.)' : '');
+  $('#ruta').textContent = 'plantillas/tiktok/' + id + '.json';
+  pintarForm(); volcar(); pintarModos(); dibujar(); pintarDatos();
+}
+function ayudaDe(ruta) {
+  const ks = ruta.split('.'); if (ks[0] !== 'capas' || !FMT.capas) return (FMT.general || {})[ks[0]] || '';
+  const c = FMT.capas[ks[1]] || {}; const k = ks.slice(2).join('.');
+  const clave = Object.keys(c).find(x => x.split(/,\s*/).includes(k)); return clave ? c[clave] : '';
+}
+function pintarForm() {
+  $('#form').innerHTML = CAMPOS.map(([g, cs]) => `<h3>${g}</h3>` + cs.map(([r, et, t, op]) => {
+    const v = efectivo(r), id = 'c_' + r.replace(/\./g, '_');
+    const inp = t === 'bool' ? `<input type="checkbox" id="${id}" ${v ? 'checked' : ''}>`
+      : t === 'sel' ? `<select id="${id}">${op.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
+      : `<input type="${t === 'num' ? 'number' : 'text'}" step="any" id="${id}" value="${esc(v ?? '')}">`;
+    const a = ayudaDe(r);
+    return `<div class="f"><label for="${id}">${et}</label>${inp}</div>${a ? `<div class="ayuda">${esc(a)}</div>` : ''}`;
+  }).join('')).join('');
+  CAMPOS.forEach(([, cs]) => cs.forEach(([r, , t]) => {
+    const el = document.getElementById('c_' + r.replace(/\./g, '_'));
+    el.oninput = el.onchange = () => {
+      const v = t === 'bool' ? el.checked : t === 'num' ? (el.value === '' ? null : +el.value) : el.value;
+      set(RAW, r, v); volcar(); dibujar(); pintarDatos();
+    };
+  }));
+}
+function volcar() { $('#json').value = JSON.stringify(RAW, null, 1); estado(''); }
+$('#json').addEventListener('input', () => {
+  try { RAW = JSON.parse($('#json').value); estado('JSON válido'); pintarForm(); dibujar(); pintarDatos(); }
+  catch (e) { estado('JSON con error: ' + e.message, true); }
+});
+function estado(t, mal) { $('#estado').textContent = t; $('#estado').className = mal ? 'mal' : ''; }
+function pintarModos() {
+  const ms = RES._modos || [];
+  $('#modos').innerHTML = ms.map(m => `<button class="${m === MODO ? 'active' : ''}" onclick="MODO='${m}';pintarModos();dibujar()">Modo ${m}</button>`).join('')
+    + (RES._usa_datos ? `<span style="width:10px"></span><button class="${!DATOS ? 'active' : ''}" onclick="DATOS=false;pintarModos();dibujar()">Sin datos</button><button class="${DATOS ? 'active' : ''}" onclick="DATOS=true;pintarModos();dibujar()">Con datos de ejemplo</button>` : '')
+    + `<label><input type="checkbox" id="verCajas" checked onchange="dibujar()"> capas</label><label><input type="checkbox" id="verZonas" checked onchange="dibujar()"> zonas de TikTok</label>`;
+  const img = `url('${BASE}vista/${ACT}-${MODO}${DATOS ? '-datos' : ''}.jpg?v=${VER}')`;
+  $('#titClip').textContent = `Clip (t = ${String(DATOS ? (RES._t_vista_datos || 2.6) : 1).replace('.', ',')} s)${DATOS ? ' · con datos' : ''}`;
+  $('#lzClip').style.backgroundImage = img; $('#lzClip').style.backgroundSize = '200% 100%'; $('#lzClip').style.backgroundPosition = '0 0';
+  $('#lzCierre').style.backgroundImage = img; $('#lzCierre').style.backgroundSize = '200% 100%'; $('#lzCierre').style.backgroundPosition = '100% 0';
+}
+function anclar(x, y, w, h, a) {
+  a = a || 'arriba-izquierda';
+  const fx = a.includes('izquierda') ? 0 : a.includes('derecha') ? 1 : .5, fy = a.startsWith('arriba') ? 0 : a.startsWith('abajo') ? 1 : .5;
+  return [x - fx * w, y - fy * h];
+}
+function caja(b, color, et, punteada) {
+  const [x0, y0, x1, y1] = b;
+  return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none" stroke="${color}" stroke-width="5" ${punteada ? 'stroke-dasharray="18 10"' : ''}/>`
+    + `<text x="${x0 + 6}" y="${y0 - 10 < 30 ? y1 + 34 : y0 - 10}" fill="${color}" font-family="Barlow" font-weight="700" font-size="30" stroke="#28203B" stroke-width="6" paint-order="stroke">${et}</text>`;
+}
+function dibujar() {
+  const zs = efectivo('zonas_seguras') || {arriba: 250, abajo: 420, derecha: 140};
+  let zonas = '';
+  if ($('#verZonas')?.checked !== false) zonas = `<g fill="#EA6077" fill-opacity=".22"><rect x="0" y="0" width="1080" height="${zs.arriba}"/><rect x="0" y="${1920 - zs.abajo}" width="1080" height="${zs.abajo}"/><rect x="${1080 - zs.derecha}" y="900" width="${zs.derecha}" height="600"/></g>`;
+  let capas = '';
+  const cj = ((DATOS ? RES._cajas_datos : RES._cajas) || {})[MODO] || {};
+  if ($('#verCajas')?.checked !== false) {
+    const col = {marca: '#F8CB67', gancho: '#55C4BF', subtitulos: '#F7F2E8', onda: '#EA6077'};
+    for (const [k, b] of Object.entries(cj)) capas += caja(b, col[k] || '#8FD0CE', k);
+    // dónde quedarían con los cambios (sin volver a renderizar)
+    const m0 = get(RES, 'capas.marca') || {};
+    if (cj.marca && efectivo('capas.marca.visible') !== false) {
+      const w = cj.marca[2] - cj.marca[0], h = cj.marca[3] - cj.marca[1];
+      const k = (efectivo('capas.marca.logo_tam') || m0.logo_tam) / (m0.logo_tam || 1);
+      const [x, y] = anclar(+efectivo('capas.marca.x'), +efectivo('capas.marca.y'), w * k, h * k, efectivo('capas.marca.anclaje'));
+      if (Math.abs(x - cj.marca[0]) > 1 || Math.abs(y - cj.marca[1]) > 1 || Math.abs(k - 1) > .01) capas += caja([x, y, x + w * k, y + h * k], '#F8CB67', 'marca (nueva)', true);
+    }
+    if (cj.gancho) {
+      const dy = (+efectivo('capas.gancho.y')) - (get(RES, 'capas.gancho.y') || 0), dx = (+efectivo('capas.gancho.centro_x')) - (get(RES, 'capas.gancho.centro_x') || 0);
+      if (dy || dx) capas += caja([cj.gancho[0] + dx, cj.gancho[1] + dy, cj.gancho[2] + dx, cj.gancho[3] + dy], '#55C4BF', 'gancho (nuevo)', true);
+    }
+    const sb = +efectivo('capas.subtitulos.base_y'), st = +efectivo('capas.subtitulos.tam');
+    if (cj.subtitulos && (sb !== get(RES, 'capas.subtitulos.base_y') || st !== get(RES, 'capas.subtitulos.tam'))) capas += caja([cj.subtitulos[0], sb - st * 1.05, cj.subtitulos[2], sb], '#F7F2E8', 'subtítulos (nuevo)', true);
+    const oy = +efectivo('capas.onda.y'), oh = +efectivo('capas.onda.alto');
+    if (cj.onda && (oy !== cj.onda[1] || oh !== cj.onda[3] - cj.onda[1])) capas += caja([cj.onda[0], oy, cj.onda[2], oy + oh], '#EA6077', 'onda (nueva)', true);
+  }
+  $('#svClip').innerHTML = zonas + capas;
+  $('#svCierre').innerHTML = zonas;
+}
+function texto() { return JSON.stringify(RAW, null, 1) + '\n'; }
+function descargar() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto()], {type: 'application/json'}));
+  a.download = (RAW.id || ACT) + '.json'; a.click(); estado('Descargado: ponlo en marca\\plantillas\\tiktok\\ y rehaz las vistas.');
+}
+async function copiar() { await navigator.clipboard.writeText(texto()); estado('Copiado.'); }
+function nueva() {
+  const id = prompt('id de la nueva plantilla (minúsculas, números, _ o -):', ACT + '_2'); if (!id || !/^[a-z0-9_\-]+$/.test(id)) return;
+  RAW = {_ayuda: 'Hereda de «' + ACT + '» y cambia solo lo que pongas aquí. Ver formato.json.', version: 1, id, nombre: id, descripcion: '', hereda: ACT};
+  volcar(); pintarForm(); dibujar(); estado('Nueva plantilla «' + id + '» que hereda de «' + ACT + '»: cambia los campos y descárgala.');
+}
+// ---------------------------------------------------------------- datos de la partida (mismo mini-lenguaje que etapas/datos_sesion.py)
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const EJEMPLO = {serie: 'Historia de ejemplo', episodio: '3', titulo_episodio: 'Historia de ejemplo 3: el título del episodio', spotify: {url: 'https://open.spotify.com/episode/0123456789abcdefABCDEF'}};
+const txt = v => v == null ? '' : String(v).trim();
+const listaEs = n => { n = n.filter(Boolean); return !n.length ? '' : n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' y ' + n.at(-1); };
+const fechaEs = s => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m && +m[2] >= 1 && +m[2] <= 12 ? `${+m[3]} de ${MESES[+m[2] - 1]} de ${m[1]}` : ''; };
+function contexto(m, s) {
+  s = s && typeof s === 'object' ? s : {};
+  const jug = (s.jugadores || []).filter(j => j && typeof j === 'object').map(j => ({...j, nombre: txt(j.nombre) || txt(j.usuario)}));
+  const cv = s.canal_voz || {}, ct = s.canal_texto || {};
+  const canal = txt(cv.nombre) || txt(ct.nombre); let grupo = txt(s.grupo), campana = txt(s.campana);
+  if (canal.includes('-') && !(grupo && campana)) { const i = canal.indexOf('-'); grupo = grupo || canal.slice(0, i); campana = campana || canal.slice(i + 1); }
+  const ep = txt(m.episodio);
+  return {titulo: txt(m.titulo_episodio), titulo_tiktok: txt(m.titulo_tiktok), serie: txt(m.serie), episodio: /^\d+$/.test(ep) ? String(+ep) : ep,
+    juego: txt(m.juego), modo: txt(m.modo_marca), sesion: txt(m.sesion), spotify: txt((m.spotify || {}).url), fecha: fechaEs(s.inicio) || fechaEs(m.sesion),
+    hay_datos: Object.keys(s).length > 0, origen: txt(s.origen), servidor: s.servidor || {}, canal_voz: cv, canal_texto: ct, canal, grupo, campana,
+    inicio: txt(s.inicio), fin: txt(s.fin), duracion_s: s.duracion_s || 0, jugadores: jug, jugadores_n: jug.filter(j => j.nombre).length,
+    jugadores_sin_master: jug.filter(j => !j.es_master), master: listaEs(jug.filter(j => j.es_master).map(j => j.nombre)),
+    chat: (s.chat || []).filter(c => c && typeof c === 'object'), imagenes: (s.imagenes || []).filter(Boolean), notas: txt(s.notas)};
+}
+const ID = '[A-Za-z_À-ɏ][\\wÀ-ɏ]*';
+function resolver(ctx, ruta) {
+  const re = new RegExp(`\\.?(${ID})|\\[(\\d+)\\]`, 'y'); let v = ctx; ruta = String(ruta).trim(); re.lastIndex = 0;
+  while (re.lastIndex < ruta.length) {
+    const p0 = re.lastIndex, m = re.exec(ruta); if (!m || re.lastIndex === p0) return null;
+    if (m[2] !== undefined) v = Array.isArray(v) ? v[+m[2]] : null;
+    else if (Array.isArray(v)) v = v.filter(x => x && typeof x === 'object').map(x => x[m[1]]);
+    else if (v && typeof v === 'object') v = v[m[1]]; else return null;
+    if (v == null) return null;
+  }
+  return v;
+}
+function lleno(v) {
+  if (v == null) return false; if (typeof v === 'boolean') return v; if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string') return v.trim() !== ''; if (Array.isArray(v)) return v.some(lleno);
+  if (typeof v === 'object') return Object.entries(v).some(([k, x]) => !k.startsWith('_') && lleno(x)); return !!v;
+}
+function comoTexto(v) {
+  if (v == null) return ''; if (typeof v === 'boolean') return v ? 'sí' : ''; if (Array.isArray(v)) return listaEs(v.map(comoTexto));
+  if (typeof v === 'object') return txt(v.nombre || v.texto || ''); return txt(v);
+}
+function tokens(s) {
+  const re = new RegExp(`\\s*(?:('[^']*'|"[^"]*")|(-?\\d+(?:\\.\\d+)?)|(==|!=|>=|<=|>|<|\\(|\\)|\\[|\\]|,)|(${ID}(?:\\.${ID}|\\[\\d+\\])*))`, 'y');
+  const out = []; s = String(s); re.lastIndex = 0;
+  while (re.lastIndex < s.length && s.slice(re.lastIndex).trim()) {
+    const p0 = re.lastIndex, m = re.exec(s); if (!m || re.lastIndex === p0) throw new Error(`no entiendo «${s.slice(p0).trim().slice(0, 20)}»`);
+    if (m[1] !== undefined) out.push(['val', m[1].slice(1, -1)]); else if (m[2] !== undefined) out.push(['val', +m[2]]);
+    else if (m[3] !== undefined) out.push(['op', m[3]]);
+    else { const lo = m[4].toLowerCase(); if (['true', 'false', 'null'].includes(lo)) out.push(['val', {true: true, false: false, null: null}[lo]]); else if (['and', 'or', 'not', 'in'].includes(lo)) out.push(['kw', lo]); else out.push(['ruta', m[4]]); }
+  }
+  return out;
+}
+function compilar(texto) {
+  const t = tokens(texto); let i = 0; const ver = (k = 0) => t[i + k] || [null, null], es = (tk, a, b) => tk[0] === a && tk[1] === b, tomar = () => t[i++] || [null, null];
+  const o = () => { let n = y(); while (es(ver(), 'kw', 'or')) { tomar(); n = ['or', n, y()]; } return n; };
+  const y = () => { let n = no(); while (es(ver(), 'kw', 'and')) { tomar(); n = ['and', n, no()]; } return n; };
+  const no = () => es(ver(), 'kw', 'not') ? (tomar(), ['not', no()]) : cmp();
+  const cmp = () => { const a = valor(), tk = ver();
+    if (tk[0] === 'op' && ['==', '!=', '>=', '<=', '>', '<'].includes(tk[1])) { tomar(); return ['cmp', tk[1], a, valor()]; }
+    if (es(tk, 'kw', 'in')) { tomar(); return ['cmp', 'in', a, valor()]; }
+    if (es(tk, 'kw', 'not') && es(ver(1), 'kw', 'in')) { tomar(); tomar(); return ['cmp', 'not in', a, valor()]; }
+    return ['existe', a]; };
+  const valor = () => { const tk = tomar();
+    if (tk[0] === 'val') return ['lit', tk[1]]; if (tk[0] === 'ruta') return ['ruta', tk[1]];
+    if (es(tk, 'op', '(')) { const n = o(); if (!es(tomar(), 'op', ')')) throw new Error('falta «)»'); return n; }
+    if (es(tk, 'op', '[')) { const items = []; while (!es(ver(), 'op', ']')) { if (ver()[0] === null) throw new Error('falta «]»'); const v = valor(); if (v[0] !== 'lit') throw new Error('en una lista solo van textos o números'); items.push(v[1]); if (es(ver(), 'op', ',')) tomar(); else if (!es(ver(), 'op', ']')) throw new Error('falta «]»'); } tomar(); return ['lit', items]; }
+    throw new Error(tk[0] === null ? 'falta un valor' : `no esperaba «${tk[1]}»`); };
+  if (!t.length) throw new Error('condición vacía');
+  const n = o(); if (i < t.length) throw new Error(`sobra «${ver()[1]}»`); return n;
+}
+const norm = v => typeof v === 'string' ? v.trim().toLowerCase() : v;
+function num(v) {
+  if (typeof v === 'boolean') return +v; if (typeof v === 'number') return v; if (Array.isArray(v)) return v.filter(lleno).length;
+  if (v && typeof v === 'object') return Object.values(v).filter(lleno).length;
+  if (typeof v === 'string') { const s = v.trim(), f = Number(s); return s !== '' && !isNaN(f) ? f : s.length; } return 0;
+}
+function igual(a, b) {
+  const esN = x => typeof x === 'number', esC = x => x !== null && typeof x === 'object';
+  if (esN(a) && esC(b)) return num(b) === a; if (esN(b) && esC(a)) return num(a) === b;
+  if (esN(a) && typeof b === 'string' || esN(b) && typeof a === 'string') return Number(String(a).trim()) === Number(String(b).trim());
+  if (esC(a) && !Array.isArray(a) && typeof b === 'string') return igual(comoTexto(a), b); if (esC(b) && !Array.isArray(b) && typeof a === 'string') return igual(a, comoTexto(b));
+  if (a == null || b == null) return !lleno(a) && !lleno(b); return norm(a) === norm(b);
+}
+function dentro(a, b) {
+  if (typeof b === 'string') return (typeof a === 'string' || typeof a === 'number') && b.toLowerCase().includes(String(norm(a)));
+  if (Array.isArray(b)) return b.some(x => x && typeof x === 'object' ? ['nombre', 'usuario', 'id', 'autor', 'texto'].some(k => x[k] != null && igual(a, x[k])) : igual(a, x));
+  if (b && typeof b === 'object') return Object.values(b).some(x => igual(a, x)) || (typeof a === 'string' && a in b); return false;
+}
+function ev(n, ctx) {
+  switch (n[0]) {
+    case 'lit': return n[1]; case 'ruta': return resolver(ctx, n[1]); case 'existe': return lleno(ev(n[1], ctx));
+    case 'not': return !verdad(n[1], ctx); case 'and': return verdad(n[1], ctx) && verdad(n[2], ctx); case 'or': return verdad(n[1], ctx) || verdad(n[2], ctx);
+    case 'cmp': { const [, op, x, y] = n, a = ev(x, ctx), b = ev(y, ctx);
+      if (op === '==') return igual(a, b); if (op === '!=') return !igual(a, b); if (op === 'in') return dentro(a, b); if (op === 'not in') return !dentro(a, b);
+      const p = num(a), q = num(b); return {'>=': p >= q, '<=': p <= q, '>': p > q, '<': p < q}[op]; }
+  }
+}
+const verdad = (n, ctx) => { const v = ev(n, ctx); return ['lit', 'ruta'].includes(n[0]) ? lleno(v) : !!v; };
+function activa(L, ctx) { // true / false / 'error: ...'
+  try { if (L.si != null && L.si !== '' && !verdad(compilar(L.si), ctx)) return false; if (L.si_no != null && L.si_no !== '' && verdad(compilar(L.si_no), ctx)) return false; return true; }
+  catch (e) { return 'error: ' + e.message; }
+}
+const FIJAS = ctx => ({SERIE: ctx.serie.toUpperCase(), EPISODIO: ctx.episodio, TITULO_EPISODIO: ctx.titulo, SPOTIFY: ctx.spotify, SPOTIFY_CORTO: ctx.spotify.replace(/^https?:\/\//, '')});
+function rellenar(t, ctx) {
+  if (!t) return ''; let falta = false; const fijas = FIJAS(ctx);
+  const out = String(t).replace(new RegExp(`\\{(${ID}(?:\\.${ID}|\\[\\d+\\])*)(?:\\|([^{}]*))?\\}`, 'g'), (_, n, def) => {
+    const v = n in fijas ? fijas[n] : (n === n.toUpperCase() && /[A-Za-z]/.test(n)) ? comoTexto(resolver(ctx, n.toLowerCase())).replace(/[-_]+/g, ' ').toUpperCase() : comoTexto(resolver(ctx, n));
+    if (!v) { if (def === undefined) { falta = true; return ''; } return def; } return v; });
+  return falta ? '' : out;
+}
+function mezcla(a, b) {
+  const o = structuredClone(a ?? {});
+  for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? mezcla(o[k], v) : structuredClone(v);
+  return o;
+}
+const PIEZAS = ['marca', 'gancho', 'subtitulos', 'onda', 'cierre', 'cierre.linea1', 'cierre.linea2', 'cierre.titulo_episodio', 'cierre.etiqueta', 'cierre.partida', 'cierre.avatares', 'cierre.usuario', 'cierre.enlace', 'fondo'];
+function pintarDatos() {
+  const E = mezcla(RES, RAW), cSin = contexto({...EJEMPLO, modo_marca: MODO}, null), cCon = contexto({...EJEMPLO, modo_marca: MODO}, SES);
+  const chip = (v, et) => v === true ? `<span class="chip si">${et} ✓</span>` : v === false ? `<span class="chip no">${et}</span>` : `<span class="chip no" title="${esc(v)}">${et} ⚠</span>`;
+  const filas = [];
+  PIEZAS.forEach(p => { const L = get(E, 'capas.' + p); if (L && typeof L === 'object') filas.push(['capas.' + p, p, L]); });
+  (E.extras || []).forEach((L, i) => filas.push(['extras.' + i, `extra ${i + 1}${L.nombre ? ' · ' + L.nombre : ''} (${L.tipo || 'texto'}${L.solo_cierre ? ', cierre' : ''})`, L]));
+  $('#conds').innerHTML = filas.map(([ruta, et, L]) => {
+    const tiene = L.si || L.si_no;
+    return `<div class="cond"><b>${esc(et)}</b><span class="chips">${chip(activa(L, cCon), 'con datos')}${chip(activa(L, cSin), 'sin datos')}</span>`
+      + `<div class="fila"><span>si</span><input data-r="${ruta}.si" value="${esc(L.si ?? '')}" placeholder="${tiene ? '' : '(siempre)'}"></div>`
+      + `<div class="fila"><span>si_no</span><input data-r="${ruta}.si_no" value="${esc(L.si_no ?? '')}"></div></div>`;
+  }).join('');
+  document.querySelectorAll('#conds input').forEach(el => {
+    const r = el.dataset.r; try { if (el.value) compilar(el.value); } catch (e) { el.classList.add('mal'); el.title = e.message; }
+    el.onchange = () => {
+      if (r.startsWith('extras.') && !Array.isArray(RAW.extras)) RAW.extras = structuredClone(RES.extras || []);
+      if (el.value.trim()) { try { compilar(el.value); } catch (e) { estado('Condición con error: ' + e.message, true); el.classList.add('mal'); return; } set(RAW, r, el.value.trim()); }
+      else { const ks = r.split('.'); const o = get(RAW, ks.slice(0, -1).join('.')); if (o) delete o[ks.at(-1)]; }
+      volcar(); pintarDatos(); estado('Condición actualizada (la imagen cambia al guardar la plantilla y rehacer las vistas).');
+    };
+  });
+  // marcadores: cada texto con {..} y cómo queda con y sin datos
+  const textos = [];
+  const recorrer = (o, ruta) => {
+    if (typeof o === 'string') { if (/\{[^{}]+\}/.test(o)) textos.push([ruta, o]); }
+    else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (!k.startsWith('_') && k !== 'si' && k !== 'si_no') recorrer(v, ruta + '.' + k);
+  };
+  recorrer(E.capas, 'capas'); recorrer(E.extras, 'extras');
+  const vis = s => s ? `<i>${esc(s)}</i>` : '(no se muestra)';
+  $('#marcs').innerHTML = textos.map(([r, t]) => `<div class="marc"><code>${esc(r)}</code>: ${esc(t)}<span class="r">con datos: ${vis(rellenar(t, cCon))}</span><span class="r">sin datos: ${vis(rellenar(t, cSin))}</span></div>`).join('')
+    || '<div class="desc">Esta plantilla no tiene textos con marcadores.</div>';
+  probar();
+}
+function probar() {
+  const t = $('#probar').value.trim(); if (!t) { $('#probarRes').textContent = ''; return; }
+  try {
+    const n = compilar(t); const r = c => verdad(n, contexto({...EJEMPLO, modo_marca: MODO}, c));
+    $('#probarRes').innerHTML = `con datos de ejemplo: <b>${r(SES) ? 'se cumple' : 'no se cumple'}</b> · sin datos: <b>${r(null) ? 'se cumple' : 'no se cumple'}</b>`;
+  } catch (e) { $('#probarRes').innerHTML = `<span style="color:#b3263c;font-weight:700">Error: ${esc(e.message)}</span>`; }
+}
+$('#probar').addEventListener('input', probar);
+const NUEVAS = {
+  chip: {nombre: 'chip', tipo: 'chip', si: 'campana or grupo', icono: '@servidor.icono', titulo: '{CAMPANA}', subtitulo: '{SERVIDOR} · {jugadores_n} JUGADORES', x: 48, y: 360, anclaje: 'arriba-izquierda', aparece: 2.3, dura: null},
+  avatares: {nombre: 'avatares', tipo: 'avatares', si: 'jugadores', solo_cierre: true, max: 6, columnas: 6, tam: 80, nombres: true, nombre_tam: 20, nombre_ancho: 130, x: 500, y: 1290, anclaje: 'arriba-centro'},
+  imagen: {nombre: 'icono', tipo: 'imagen', si: 'servidor.icono', src: '@servidor.icono', forma: 'circulo', ancho: 96, borde: 4, borde_color: 'activo', x: 920, y: 266, anclaje: 'arriba-derecha', aparece: 2.3, dura: null},
+  texto: {nombre: 'jugadores', tipo: 'texto', si: 'jugadores >= 2', texto: 'JUEGAN {jugadores}', fuente: 'texto', tam: 30, color: 'texto', x: 60, y: 1230, aparece: 2.3, dura: 3},
+  chat: {nombre: 'chat', tipo: 'chat', si: 'chat', max: 2, ancho: 720, x: 60, y: 900, aparece: 3, dura: 4},
+};
+function agregar(tipo) {
+  if (!Array.isArray(RAW.extras)) RAW.extras = structuredClone(RES.extras || []);
+  RAW.extras.push(structuredClone(NUEVAS[tipo])); volcar(); pintarDatos();
+  estado(`Capa «${tipo}» añadida a extras. Descarga el JSON, guárdalo en el kit y rehaz las vistas para verla.`);
+}
+iniciar();
+</script>
+</body>
+</html>

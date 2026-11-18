@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesas · Tazón para Dos</title>
+<style>
+  :root { --f:#F7F2E8; --c:#FFFDF8; --t:#28203B; --s:#6d6480; --b:#d9cfbf; --sun:#FFE600; --coral:#E07D84; --musgo:#7FA68C; --turq:#55C4BF; --wa:#25D366; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--f); color: var(--t); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  .todo { display: grid; grid-template-columns: 320px 1fr; min-height: 100vh; }
+  aside { background: var(--c); border-right: 2px solid var(--t); padding: 16px; overflow-y: auto; max-height: 100vh; position: sticky; top: 0; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 22px 0 8px; } h3 { margin: 0; font-size: 16px; }
+  .sub { color: var(--s); font-size: 13px; margin: 0 0 12px; }
+  .item { border: 2px solid var(--t); border-left-width: 8px; border-radius: 10px; padding: 9px 11px; margin: 8px 0; cursor: pointer; background: #fff; }
+  .item.act { box-shadow: 4px 4px 0 var(--t); }
+  .item small { display: block; color: var(--s); font-size: 12px; }
+  main { padding: 20px 26px 60px; max-width: 1050px; }
+  .rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 14px; }
+  label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 7px 9px; border: 2px solid var(--t); border-radius: 8px; background: #fff; color: var(--t); }
+  textarea { min-height: 80px; resize: vertical; }
+  .ancho { grid-column: 1 / -1; }
+  button, .btn { font: 700 14px system-ui, sans-serif; border: 2px solid var(--t); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+                 background: #fff; color: var(--t); text-decoration: none; display: inline-block; }
+  button.ok { background: var(--sun); } button.no { background: var(--coral); } button.wa { background: var(--wa); color: #fff; border-color: #128C7E; }
+  button:disabled { opacity: .5; cursor: default; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .caja { background: var(--c); border: 2px solid var(--t); border-radius: 14px; padding: 14px 16px; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; } td, th { padding: 5px 6px; border-bottom: 1px solid var(--b); text-align: left; font-size: 14px; }
+  th { font-size: 12px; text-transform: uppercase; color: var(--s); }
+  td input, td select { padding: 4px 6px; border-width: 1px; }
+  .paso { font-weight: 700; color: var(--s); font-size: 13px; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid var(--t); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+  #msg { position: fixed; bottom: 16px; right: 16px; background: var(--t); color: #fff; padding: 10px 16px; border-radius: 10px; display: none; z-index: 9; }
+  .vacio { color: var(--s); padding: 30px 0; }
+  @media (max-width: 800px) { .todo { grid-template-columns: 1fr; } aside { position: static; max-height: none; border-right: 0; border-bottom: 2px solid var(--t); } }
+</style>
+</head>
+<body>
+<div class="todo">
+  <aside>
+    <h1>🎲 Mesas</h1>
+    <p class="sub">Crea y administra las mesas de rol, sus jugadores y su grupo de WhatsApp.</p>
+    <button class="ok" id="nueva" style="width:100%">+ Nueva mesa</button>
+    <div class="fila"><select id="filtro"><option value="">Todas (menos terminadas)</option><option value="abierta">Abiertas</option>
+      <option value="llena">Llenas</option><option value="en_curso">En curso</option><option value="terminada">Terminadas</option></select></div>
+    <div id="lista"></div>
+  </aside>
+  <main id="m"><p class="vacio">Elige una mesa o crea una nueva.</p></main>
+</div>
+<div id="msg"></div>
+<script>
+const COLORES = { "#FFE600": "Sol", "#E07D84": "Coral", "#7FA68C": "Musgo", "#55C4BF": "Turquesa", "#F8CB67": "Sol claro" };
+const ESTADOS = { abierta: "Abierta", llena: "Llena", en_curso: "En curso", terminada: "Terminada" };
+const EST_J = { inscrito: "Inscrito", confirmado: "Confirmado", en_grupo: "En el grupo", retirado: "Retirado" };
+let mesas = [], actual = null, comunidad = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function aviso(t) { const m = $("#msg"); m.textContent = t; m.style.display = "block"; clearTimeout(aviso.t); aviso.t = setTimeout(() => m.style.display = "none", 3000); }
+async function api(ruta, datos) {
+  const r = await fetch(ruta, datos ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) } : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || "error"); return j;
+}
+function fechaBonita(m) {
+  if (!m.fecha) return "sin fecha";
+  const d = new Date(m.fecha + "T12:00");
+  return d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" }) + (m.inicio ? " · " + m.inicio + (m.fin ? "–" + m.fin : "") : "");
+}
+const ocupados = m => (m.jugadores || []).filter(j => j.estado !== "retirado").length;
+
+async function cargar(seleccion) {
+  const d = await api("/api/mesas"); mesas = d.mesas; comunidad = d.comunidad;
+  pintarLista();
+  if (seleccion) abrir(seleccion);
+}
+function pintarLista() {
+  const f = $("#filtro").value;
+  const xs = mesas.filter(m => f ? m.estado === f : m.estado !== "terminada");
+  $("#lista").innerHTML = xs.length ? xs.map(m => `<div class="item ${actual && actual.id === m.id ? "act" : ""}" data-id="${m.id}" style="border-left-color:${esc(m.color || "#FFE600")}">
+      <h3>${esc(m.titulo || "(sin título)")}</h3><small>${esc(m.sistema)}${m.tipo ? " · " + esc(m.tipo) : ""}</small>
+      <small>${esc(fechaBonita(m))}</small><small>${ESTADOS[m.estado] || "Abierta"} · ${ocupados(m)}${m.cupos ? "/" + esc(m.cupos) : ""} jugadores${m.grupo && m.grupo.enlace ? " · 💬 grupo" : ""}</small></div>`).join("")
+    : `<p class="sub" style="margin-top:14px">No hay mesas aquí todavía.</p>`;
+}
+$("#lista").onclick = e => { const it = e.target.closest(".item"); if (it) abrir(it.dataset.id); };
+$("#filtro").onchange = pintarLista;
+$("#nueva").onclick = () => {
+  actual = { id: "", titulo: "", sistema: "", tipo: "Campaña", narra: "", fecha: "", inicio: "", fin: "", lugar: "Centro Cultural Tag Tabú",
+             cupos: "5", nivel: "", descripcion: "", color: "#FFE600", estado: "abierta", notas: "", jugadores: [], grupo: { nombre: "", enlace: "" } };
+  pintar();
+};
+function abrir(id) { const m = mesas.find(x => x.id === id); if (!m) return; actual = JSON.parse(JSON.stringify(m)); pintar(); pintarLista(); }
+
+function campo(id, et, tipo = "text", extra = "") {
+  return `<div ${extra}><label>${et}</label><input id="c-${id}" type="${tipo}" value="${esc(actual[id])}"></div>`;
+}
+function pintar() {
+  const m = actual;
+  m.grupo = m.grupo || { nombre: "", enlace: "" };
+  if (!m.grupo.nombre) m.grupo.nombre = nombreGrupo();
+  $("#m").innerHTML = `
+    <div class="fila" style="justify-content:space-between"><h1>${m.id ? esc(m.titulo) : "Nueva mesa"}</h1>
+      <div class="fila"><button class="ok" id="guardar">Guardar</button>${m.id ? `<button class="no" id="borrar">Borrar mesa</button>` : ""}</div></div>
+    <div class="rej">
+      ${campo("titulo", "Título")}${campo("sistema", "Sistema / juego")}
+      <div><label>Tipo</label><select id="c-tipo">${["Campaña", "One Shot"].map(x => `<option ${m.tipo === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      ${campo("narra", "Narra (máster)")}${campo("fecha", "Fecha", "date")}${campo("inicio", "Inicio", "time")}${campo("fin", "Fin", "time")}
+      ${campo("lugar", "Lugar")}${campo("cupos", "Cupos", "number")}${campo("nivel", "Nivel / etiqueta")}
+      <div><label>Color</label><select id="c-color">${Object.entries(COLORES).map(([v, n]) => `<option value="${v}" ${m.color === v ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div><label>Estado</label><select id="c-estado">${Object.entries(ESTADOS).map(([v, n]) => `<option value="${v}" ${m.estado === v ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div class="ancho"><label>Descripción</label><textarea id="c-descripcion">${esc(m.descripcion)}</textarea></div>
+      <div class="ancho"><label>Notas internas</label><textarea id="c-notas" style="min-height:50px">${esc(m.notas)}</textarea></div>
+    </div>
+
+    <div class="caja"><div class="fila" style="justify-content:space-between"><h2 style="margin:0">Jugadores <span class="pill">${ocupados(m)}${m.cupos ? " de " + esc(m.cupos) : ""}</span></h2>
+      <button id="addJ">+ Agregar jugador</button></div>
+      <p class="sub">Celular con o sin indicativo (los de Colombia se completan con 57). Pega varios a la vez: «Nombre, 3001234567» uno por línea.</p>
+      <table><thead><tr><th>Nombre</th><th>Celular</th><th>Estado</th><th>Invitación</th><th></th></tr></thead><tbody id="jug"></tbody></table>
+      <div class="fila"><textarea id="pegar" placeholder="Pegar lista: Nombre, celular (uno por línea)" style="min-height:44px;flex:1"></textarea><button id="importar">Agregar lista</button></div>
+    </div>
+
+    <div class="caja"><h2 style="margin-top:0">💬 Grupo de WhatsApp</h2>
+      <p class="sub">WhatsApp no deja crear grupos desde otra aplicación, así que se hace en 3 pasos rápidos:</p>
+      <p class="paso">1 · Crea el grupo en WhatsApp con este nombre y descripción</p>
+      <div class="rej"><div><label>Nombre del grupo</label><input id="g-nombre" value="${esc(m.grupo.nombre)}"></div></div>
+      <div class="fila"><button id="cpNombre">Copiar nombre</button><button id="cpDesc">Copiar descripción</button>
+        <button class="wa" id="abrirWa">Abrir WhatsApp</button></div>
+      <p class="paso">2 · En el grupo: Info del grupo → Invitar mediante enlace → Copiar enlace, y pégalo aquí</p>
+      <div class="fila"><input id="g-enlace" placeholder="https://chat.whatsapp.com/..." value="${esc(m.grupo.enlace)}" style="flex:1">
+        <button class="ok" id="guardarEnlace">Guardar enlace</button></div>
+      <p class="paso">3 · Invita a cada jugador (abre su chat con el mensaje y el enlace listos; tú le das Enviar)</p>
+      <div class="fila"><button class="wa" id="invSig" ${m.grupo.enlace ? "" : "disabled"}>Invitar al siguiente sin invitar</button>
+        <button id="cpTodos" ${m.grupo.enlace ? "" : "disabled"}>Copiar mensaje de invitación</button>
+        <span class="sub" id="invEstado"></span></div>
+    </div>
+
+    <div class="caja"><h2 style="margin-top:0">📣 Anunciar la mesa</h2>
+      <div class="fila"><button id="pieza">Hacer la pieza en el Editor de mesas</button><button id="cpAnuncio">Copiar texto del anuncio</button></div>
+      <p class="sub">La pieza se abre con los datos de esta mesa; desde el editor usa «Enviar a aprobación» y queda en Publicaciones.</p>
+    </div>`;
+  pintarJugadores();
+  enlazar();
+}
+function pintarJugadores() {
+  const js = actual.jugadores;
+  $("#jug").innerHTML = js.length ? js.map((j, i) => `<tr data-i="${i}">
+      <td><input class="jn" value="${esc(j.nombre)}"></td><td><input class="jt" value="${esc(j.telefono)}" inputmode="tel"></td>
+      <td><select class="je">${Object.entries(EST_J).map(([v, n]) => `<option value="${v}" ${j.estado === v ? "selected" : ""}>${n}</option>`).join("")}</select></td>
+      <td>${j.invitado ? "✓ invitado " : ""}<button class="wa inv" ${actual.grupo.enlace && j.telefono ? "" : "disabled"} style="padding:3px 10px">Invitar</button></td>
+      <td><button class="no quitar" style="padding:3px 10px">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="sub">Sin jugadores todavía.</td></tr>`;
+  const sin = js.filter(j => j.telefono && !j.invitado && j.estado !== "retirado").length;
+  const e = $("#invEstado"); if (e) e.textContent = actual.grupo.enlace ? `${sin} por invitar` : "Primero guarda el enlace del grupo";
+}
+function leerForm() {
+  for (const k of ["titulo", "sistema", "tipo", "narra", "fecha", "inicio", "fin", "lugar", "cupos", "nivel", "color", "estado", "descripcion", "notas"]) actual[k] = $("#c-" + k).value;
+  const n = $("#g-nombre").value.trim();
+  // si el nombre es el automático («🎲 … · Tazón para Dos») o está vacío, sigue al título
+  actual.grupo.nombre = !n || /^🎲 .* · Tazón para Dos$/u.test(n) ? nombreGrupo() : n;
+  $("#g-nombre").value = actual.grupo.nombre;
+  actual.grupo.enlace = $("#g-enlace").value.trim();
+  document.querySelectorAll("#jug tr[data-i]").forEach(tr => {
+    const j = actual.jugadores[tr.dataset.i];
+    j.nombre = tr.querySelector(".jn").value; j.telefono = telefono(tr.querySelector(".jt").value); j.estado = tr.querySelector(".je").value;
+  });
+}
+function telefono(t) {   // igual que el servidor: solo dígitos; celular de Colombia sin indicativo -> 57...
+  const d = String(t || "").replace(/\D/g, "");
+  return d.length === 10 && d.startsWith("3") ? "57" + d : d;
+}
+async function guardar(silencioso) {
+  leerForm();
+  if (!actual.titulo.trim()) { aviso("Ponle un título a la mesa"); return false; }
+  try {
+    const r = await api("/api/mesas/guardar", { mesa: actual });
+    actual = r.mesa; await cargar(); abrir(actual.id);
+    if (!silencioso) aviso("Mesa guardada"); return true;
+  } catch (e) { aviso("No se pudo guardar: " + e.message); return false; }
+}
+const nombreGrupo = () => `🎲 ${actual.titulo || "Mesa"} · Tazón para Dos`.slice(0, 100);
+function descripcion() {
+  const m = actual;
+  return [`${m.titulo}${m.sistema ? " — " + m.sistema : ""}${m.tipo ? " (" + m.tipo + ")" : ""}`,
+    m.narra ? `Narra: ${m.narra}` : "", `📅 ${fechaBonita(m)}`, m.lugar ? `📍 ${m.lugar}` : "", "",
+    m.descripcion, "", "Grupo de la mesa organizada por Tazón para Dos. Aquí coordinamos horarios, personajes y avisos.",
+    comunidad ? `Comunidad de Tazón para Dos: ${comunidad}` : ""].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n").trim();
+}
+function invitacion(j) {
+  const m = actual;
+  return `¡Hola${j && j.nombre ? " " + j.nombre.split(" ")[0] : ""}! 🎲 Te escribimos de Tazón para Dos por la mesa *${m.titulo}*` +
+    `${m.sistema ? " (" + m.sistema + ")" : ""}, ${fechaBonita(m)}${m.lugar ? " en " + m.lugar : ""}.\n\n` +
+    `Este es el grupo de la mesa, únete aquí:\n${m.grupo.enlace}\n\n¡Nos vemos en la mesa!`;
+}
+function anuncio() {
+  const m = actual, libres = Math.max(0, (Number(m.cupos) || 0) - ocupados(m));
+  return [`🎲 ${m.titulo}${m.sistema ? " · " + m.sistema : ""}${m.tipo ? " (" + m.tipo + ")" : ""}`, m.descripcion, "",
+    `📅 ${fechaBonita(m)}`, m.lugar ? `📍 ${m.lugar}` : "", m.narra ? `🧙 Narra: ${m.narra}` : "",
+    m.cupos ? `🪑 ${libres} cupo(s) libre(s)` : "", m.nivel ? `⭐ ${m.nivel}` : "", "", "Inscríbete escribiéndonos. @tazonparados"].filter(Boolean).join("\n");
+}
+async function copiar(t, ok) { try { await navigator.clipboard.writeText(t); aviso(ok); } catch (_) { prompt("Copia el texto:", t); } }
+function abrirChat(j) {
+  window.open(`https://web.whatsapp.com/send?phone=${j.telefono}&text=${encodeURIComponent(invitacion(j))}`, "_blank");
+}
+function enlazar() {
+  $("#guardar").onclick = () => guardar();
+  if ($("#borrar")) $("#borrar").onclick = async () => {
+    if (!confirm(`¿Borrar la mesa «${actual.titulo}»? Queda guardada en mesas_borradas.json por si acaso.`)) return;
+    await api("/api/mesas/borrar", { id: actual.id }); actual = null; $("#m").innerHTML = `<p class="vacio">Mesa borrada.</p>`; cargar(); aviso("Mesa borrada");
+  };
+  $("#addJ").onclick = () => { leerForm(); actual.jugadores.push({ nombre: "", telefono: "", estado: "inscrito", invitado: false }); pintarJugadores(); };
+  $("#importar").onclick = () => {
+    leerForm();
+    $("#pegar").value.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(l => {
+      const tel = (l.match(/\+?[\d\s-]{7,}/) || [""])[0];
+      const nombre = l.replace(tel, "").replace(/[,;:\t]+/g, " ").trim();
+      actual.jugadores.push({ nombre, telefono: tel.replace(/\D/g, ""), estado: "inscrito", invitado: false });
+    });
+    $("#pegar").value = ""; pintarJugadores();
+  };
+  $("#jug").onclick = async e => {
+    const tr = e.target.closest("tr[data-i]"); if (!tr) return;
+    leerForm();
+    const i = +tr.dataset.i, j = actual.jugadores[i];
+    if (e.target.classList.contains("quitar")) { actual.jugadores.splice(i, 1); pintarJugadores(); }
+    if (e.target.classList.contains("inv")) {
+      if (!actual.grupo.enlace.startsWith("https://chat.whatsapp.com/")) return aviso("Primero pega y guarda el enlace del grupo");
+      abrirChat(j); j.invitado = true;               // la ventana se abre ya (si no, el navegador la bloquea)
+      if (await guardar(true)) aviso(`Chat de ${j.nombre || j.telefono} abierto: dale Enviar en WhatsApp`);
+    }
+  };
+  $("#cpNombre").onclick = () => { leerForm(); copiar(actual.grupo.nombre, "Nombre copiado"); };
+  $("#cpDesc").onclick = () => { leerForm(); copiar(descripcion(), "Descripción copiada"); };
+  $("#abrirWa").onclick = () => window.open("https://web.whatsapp.com/", "_blank");
+  $("#guardarEnlace").onclick = async () => {
+    leerForm();
+    if (actual.grupo.enlace && !actual.grupo.enlace.startsWith("https://chat.whatsapp.com/")) return aviso("El enlace debe empezar por https://chat.whatsapp.com/");
+    if (await guardar(true)) aviso("Enlace guardado: ya puedes invitar");
+  };
+  $("#invSig").onclick = async () => {
+    leerForm();
+    const j = actual.jugadores.find(x => x.telefono && !x.invitado && x.estado !== "retirado");
+    if (!j) return aviso("Todos los jugadores con celular ya están invitados");
+    abrirChat(j); j.invitado = true;
+    if (await guardar(true)) aviso(`Chat de ${j.nombre || j.telefono} abierto: dale Enviar en WhatsApp`);
+  };
+  $("#cpTodos").onclick = () => { leerForm(); copiar(invitacion(null), "Mensaje copiado (sirve para cualquier jugador)"); };
+  $("#cpAnuncio").onclick = () => { leerForm(); copiar(anuncio(), "Texto del anuncio copiado"); };
+  $("#pieza").onclick = () => {
+    leerForm();
+    const m = actual, d = { subtitulo: m.titulo, mesas: [{ num: "01", nombre: m.titulo, tipo: m.tipo,
+      hora: [m.inicio, m.fin].filter(Boolean).join("–"), buscamos: String(Math.max(0, (Number(m.cupos) || 0) - ocupados(m)) || ""),
+      desc: m.descripcion, nivel: m.nivel, master: m.narra || "[MÁSTER]", color: m.color || "#FFE600", url: m.grupo.enlace || "", grupo: !!m.grupo.enlace }],
+      info: fechaBonita(m), lugar: m.lugar };
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+    window.open(`http://${location.hostname}:5505/editor/mesas-editor.html#datos=${b64}`, "_blank");
+  };
+}
+cargar();
+</script>
+<script>/* menu Tazon */(function(){var s=document.createElement("script");s.src="http://"+(location.hostname||"127.0.0.1")+":9000/tazon/menu.js";s.defer=true;document.head.appendChild(s)})()</script>
+</body>
+</html>

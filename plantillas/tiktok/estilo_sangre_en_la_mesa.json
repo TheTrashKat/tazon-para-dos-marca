@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Sangre en la Mesa» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_sangre_en_la_mesa",
+ "nombre": "Estilo · Sangre en la Mesa",
+ "descripcion": "Estilo audaz que utiliza el contraste agresivo entre el coral y el negro para detener el scroll, ideal para momentos de peligro o revelaciones.",
+ "hereda": "comunidad",
+ "modo": "tinieblas",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/BarlowCondensed-ExtraBold.ttf",
+   "nombre": "Barlow Condensed ExtraBold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  }
+ },
+ "paletas": {
+  "tinieblas": {
+   "texto": "tinieblas.pergamino_viejo",
+   "activo": "#FF0033",
+   "acento": "tinieblas.sangre",
+   "bloque": "#000000",
+   "etiqueta": "tinieblas.vela",
+   "sombra2": "tinieblas.sangre",
+   "gancho_borde2": "#FF0033",
+   "voces": [
+    "tinieblas.pergamino_viejo",
+    "#000000",
+    "tinieblas.sangre"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 130,
+   "max_palabras": 2
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": 4
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": -3
+    }
+   ]
+  }
+ }
+}

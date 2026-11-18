@@ -1,0 +1,124 @@
+{
+ "_nota": "Documentación del formato de las plantillas de video de TikTok. No es una plantilla. La lee editor/tiktok.html para mostrar la ayuda de cada campo.",
+ "version": 2,
+ "general": {
+  "id": "Nombre del archivo sin .json (minúsculas, números, _ y -).",
+  "nombre": "Nombre visible en el Estudio y en la vista previa.",
+  "descripcion": "Para qué sirve la plantilla.",
+  "hereda": "Opcional: id de otra plantilla. Se toma todo de ella y aquí solo se pone lo que cambia (los objetos se mezclan, las listas se reemplazan enteras).",
+  "lienzo": "1080x1920 a 30 fps (formato vertical de TikTok). Informativo: el render siempre es 1080x1920.",
+  "zonas_seguras": "Zonas que tapa la interfaz de TikTok: arriba 250 px, abajo 420 px, franja de botones a la derecha 140 px; margen lateral 60 px. La vista previa las sombrea.",
+  "modo": "auto = usa el modo del clip (momento.json modo_marca: tazon o tinieblas). tazon o tinieblas = fuerza esa paleta siempre.",
+  "fuentes": "Tipografías del kit (rutas relativas a la carpeta del kit). titular = Barlow Condensed ExtraBold, texto = Barlow Bold. «nombre» es el nombre interno que usa libass para los subtítulos.",
+  "paletas": "Una paleta por modo. Cada rol (fondo, contorno, texto, activo, acento, bloque, etiqueta, sombra2, voces, chip, punto, gancho_sombra1, gancho_borde2) es un color. «logo» es la ruta (en el kit) del logo de ese modo: PNG o SVG (el SVG se rasteriza con Edge una vez y queda en caché).",
+  "extras": "Lista de capas adicionales (marcas de agua, otro logo, un texto fijo, y con datos de la partida: imagen \"@...\", avatares, chip, chat). Ver «extras» más abajo.",
+  "si, si_no": "En CUALQUIER capa (marca, gancho, subtitulos, onda, cierre y cada pieza del cierre, fondo, puntos, esquina) y en cada extra: condición sobre los datos de la partida. «si» = solo se dibuja si se cumple; «si_no» = solo si NO se cumple. Sin datos de la partida las condiciones sobre ellos no se cumplen. Ver «condiciones»."
+ },
+ "colores": "Un color puede ser: \"#RRGGBB\", un token del kit (\"tazon.ink\", \"tazon.sun\", \"tazon.teal\", \"tazon.coral\", \"tazon.cream\"... de brand/tokens.json; \"tinieblas.noche\", \"tinieblas.vela\", \"tinieblas.pergamino\"... de brand/tinieblas/tokens.json) o un rol de la paleta del modo (\"activo\", \"texto\"...). Con \"@n\" se fija la opacidad 0-255: \"tazon.ink@200\", \"texto@110\".",
+ "posiciones": "x, y en píxeles del lienzo 1080x1920. «anclaje» dice qué punto de la capa cae en (x, y): arriba-izquierda, arriba-centro, arriba-derecha, centro-izquierda, centro, centro-derecha, abajo-izquierda, abajo-centro, abajo-derecha.",
+ "tiempos": "aparece = segundo del clip en que entra la capa; dura = cuántos segundos se ve (null = hasta que empieza el cierre). opacidad = 0 a 1.",
+ "textos_variables": "En los textos se puede usar {SERIE} (en mayúsculas), {EPISODIO} (número), {TITULO_EPISODIO}, {SPOTIFY} (enlace completo) y {SPOTIFY_CORTO} (open.spotify.com/episode/…). Si falta un dato, la pieza que lo usa no se muestra.",
+ "marcadores": {
+  "_que_es": "Marcadores en cualquier texto (marca.titulo, cierre.linea1/linea2/partida/usuario, etiqueta, extras de texto y chip). En minúscula salen tal cual; en MAYÚSCULA ({GRUPO}) salen en mayúsculas y con los - y _ cambiados por espacios. Valor por defecto con «|»: {grupo|Tazón para Dos} (si falta el dato sale «Tazón para Dos» en vez de esconder la pieza).",
+  "del clip (siempre)": "{titulo} (título del episodio), {titulo_tiktok}, {serie}, {episodio}, {juego}, {modo} (tazon/tinieblas), {sesion} (id de la sesión), {spotify}, {fecha} (de la partida, o la de la sesión: «7 de noviembre de 2026»).",
+  "de la partida (bot de Discord)": "{grupo}, {campana}, {servidor} (nombre), {canal} (canal de voz, o el de texto), {jugadores} (lista «Ana, Beto y Carla»), {jugadores_n} (cuántos), {jugadores_sin_master}, {creditos} / {creditos_n} (los que salen en los créditos: el máster y quien grabó 30 s o más), {master}, {notas}, {inicio}, {fin}, {duracion_s}.",
+  "rutas": "Cualquier dato por su ruta: {servidor.nombre}, {canal_texto.nombre}, {jugadores[0].nombre}, {chat[0].texto}, {jugadores.usuario} (lista)."
+ },
+ "capas": {
+  "marca": {
+   "_que_es": "Chip discreto con el logo, el nombre y la serie/episodio (la «marca de agua» principal). Debajo de los 250 px de la interfaz.",
+   "visible": "true/false.",
+   "x, y, anclaje": "Posición del chip.",
+   "opacidad, aparece, dura": "Ver «tiempos».",
+   "logo": "Rol de paleta \"logo\" (el logo del modo), una ruta del kit (assets/logo/...) o un dato: \"@servidor.icono\".",
+   "logo_tam": "Alto del logo en px (los logos cuadrados se ajustan a logo_tam x logo_tam; los anchos conservan su proporción).",
+   "relleno, separacion, relleno_der": "Márgenes internos del chip: alrededor del logo, entre logo y texto, y a la derecha del texto.",
+   "fondo": "Color del chip (null = sin chip).",
+   "titulo, titulo_fuente, titulo_tam, titulo_color, titulo_y": "Primera línea (TAZÓN PARA DOS). Acepta marcadores ({GRUPO|TAZÓN PARA DOS}).",
+   "subtitulo, subtitulo_sin_episodio, subtitulo_reserva": "Segunda línea: con serie y episodio / solo serie / sin datos.",
+   "subtitulo_fuente, subtitulo_tam, subtitulo_color, subtitulo_y, espaciado": "Estilo de la segunda línea (espaciado entre letras en em)."
+  },
+  "gancho": {
+   "_que_es": "Las dos líneas del gancho (momento.json gancho.linea1/linea2) en recortes de color al principio del clip.",
+   "aparece, dura": "Cuándo entra y cuánto se ve (luego se desvanece en «salida» s).",
+   "entrada, escala_inicial, rebote": "Animación de entrada: crece desde escala_inicial en «entrada» s con un pequeño rebote.",
+   "y": "Arriba del primer recorte.",
+   "centro_x": "Centro horizontal de los recortes (500 = centro de la zona libre de botones).",
+   "ancho_max": "Ancho máximo del texto; si no cabe, la letra se achica hasta «minimo».",
+   "solape": "Cuánto se monta el segundo recorte sobre el primero.",
+   "desplazamientos_x": "Corrimiento horizontal de cada recorte (por posición).",
+   "lineas": "Estilo de cada línea: tam, minimo, fondo, texto, sombra, borde (null = sin borde), giro en grados.",
+   "recorte": "Forma de la caja: relleno_x/relleno_y (proporción del tamaño de letra), radio y grosor del borde.",
+   "destellos": "Destellos de cuatro puntas: x, y (o «bajo_texto»: px debajo del último recorte), r (radio) y color."
+  },
+  "subtitulos": {
+   "_que_es": "Subtítulos de 1-3 palabras con la palabra activa resaltada (libass).",
+   "fuente, tam": "Fuente (titular/texto) y tamaño.",
+   "base_y": "Línea de abajo del subtítulo.",
+   "margen_izq, margen_der": "Márgenes laterales (el derecho deja libre la franja de botones).",
+   "color, activo, contorno_color, contorno, sombra, espaciado": "Color normal, color de la palabra que se está diciendo, contorno (color y grosor), sombra y espaciado.",
+   "color_por_voz, voces": "Si hay varias voces, cada una con su color (rol de paleta con lista).",
+   "max_palabras, max_caracteres, pausa_corte, permanencia": "Cómo se agrupan las palabras y cuánto se quedan en pantalla.",
+   "pop_escala, pop_ms": "«Pop» de entrada de cada grupo (en %, y su duración)."
+  },
+  "onda": {
+   "_que_es": "Onda del audio que se va llenando con el progreso, justo encima de la zona de abajo.",
+   "x0, x1, y, alto": "Rectángulo de la onda.",
+   "barras, ancho_barra, alto_min": "Número de barras, ancho relativo y alto mínimo.",
+   "color_on, color_off, sombra, sombra_d": "Colores de la parte ya escuchada, la que falta y la sombra dura.",
+   "opacidad": "0 a 1."
+  },
+  "cierre": {
+   "_que_es": "Final del video (el audio se desvanece debajo).",
+   "tipo": "tarjeta = tarjeta dibujada con lo de abajo; video = usa el MP4 del kit indicado en «video» (p. ej. video/cierre_9x16.mp4).",
+   "duracion, fundido": "Segundos del cierre y del fundido desde la última escena.",
+   "escala, acercamiento": "La tarjeta se dibuja a «escala» y se acerca lentamente (acercamiento) mientras dura.",
+   "centro_x": "Centro horizontal de los textos.",
+   "logo, logo_tam, logo_y": "Logo de la tarjeta.",
+   "linea1": "«ESCÚCHALO COMPLETO»: texto, y, tamaño, ancho máximo, color y sombra dura (sombra_d px).",
+   "linea2": "Recorte «EN SPOTIFY.»: texto, tamaño, fondo, color, sombra, giro y espacio después.",
+   "titulo_episodio": "Título del episodio en hasta max_lineas líneas. Opcional «texto» con marcadores para cambiarlo (por defecto el título del episodio).",
+   "etiqueta": "SERIE · EPISODIO N (partes que se omiten si falta el dato).",
+   "usuario": "@usuario de TikTok (y mínimo en y_min).",
+   "enlace": "Enlace del episodio en Spotify como texto (en TikTok no es clicable; el enlace de verdad va en la descripción o la bio). Apagado por defecto.",
+   "partida": "Opcional (solo plantillas con datos): línea de texto con marcadores entre la etiqueta y los avatares, p. ej. \"UNA PARTIDA DE {GRUPO} · {FECHA}\" con \"si\": \"grupo\". Campos: texto, fuente, tam, minimo, ancho_max, color, espaciado, dy, avance.",
+   "avatares": "Opcional: avatares de los jugadores dentro de la tarjeta (entre la línea «partida» y el usuario), con los mismos campos que el extra «avatares» más dy y avance. Sin jugadores no ocupa sitio.",
+   "logo_si": "Condición solo para el logo de la tarjeta. El logo acepta también \"@servidor.icono\".",
+   "si (del cierre entero)": "Si no se cumple, la tarjeta queda solo con el fondo de marca (la duración del cierre no cambia)."
+  },
+  "fondo": {
+   "_que_es": "Fondo de marca de la tarjeta de cierre (y de los clips sin imágenes).",
+   "bloque_y, angulo, bloque_color": "Bloque diagonal de abajo (proporción del alto, grados).",
+   "franja, franja_color": "Franja encima del bloque.",
+   "puntos": "Patrón de puntos (paso, radio, color).",
+   "esquina": "Triángulo de la esquina superior derecha (dos colores).",
+   "logo, logo_tam, logo_y": "Logo grande del fondo cuando no hay escenas.",
+   "si": "Si no se cumple, el fondo queda del color «fondo» liso. puntos y esquina aceptan su propio «si»."
+  },
+  "extras": {
+   "_que_es": "Capas adicionales. Todas llevan x, y, anclaje, opacidad, aparece, dura, «si»/«si_no», y \"en_cierre\": true (también encima del cierre) o \"solo_cierre\": true (solo en el cierre; aparece/dura cuentan desde que empieza). «nombre» opcional (sale en las cajas del editor).",
+   "texto": "{\"tipo\": \"texto\", \"texto\": \"JUEGAN {jugadores}\", \"fuente\": \"texto\", \"tam\": 30, \"color\": \"texto\", \"espaciado\": 0}. Si falta un marcador sin valor por defecto, no se dibuja.",
+   "imagen": "{\"tipo\": \"imagen\", \"src\": \"assets/logo/png/mascota.png\" (ruta del kit; «ruta» también vale) o \"@servidor.icono\" / \"@jugadores[0].avatar\" / \"@imagenes[0]\" (dato de la partida), \"ancho\": 120 o \"alto\", \"forma\": \"circulo\" | \"redondeado\" | \"cuadrado\" (recorta al centro a ancho x alto), \"radio\", \"borde\", \"borde_color\", \"sombra\", \"sombra_d\"}. Si la imagen no existe o no se puede abrir, la capa no se dibuja.",
+   "avatares": "{\"tipo\": \"avatares\", \"fuente\": \"jugadores\" | \"jugadores_sin_master\" | \"creditos\" (CRÉDITOS, 17-11-2026, según las grabaciones: el máster —comando del bot /grabar master: o /master; si no, «Datos de la partida»; si no, el que más grabó— sale siempre; jugador = al menos «min_seg_audio» s grabados en toda la sesión, sale; oyente = menos, no sale; clase y salida corregibles por sesión en el estudio, sección Créditos), \"min_seg_audio\": null (umbral jugador/oyente; null = tiktok/config «creditos_min_seg_audio», 30; el puesto para la sesión en el estudio manda), \"orden\": \"como_viene\" | \"mas_hablan\" | \"master_primero\", \"max\": 12, \"columnas\": 4 (rejilla fija; sin columnas = una fila), REJILLA QUE CRECE con cuántos salen: \"por_fila_max\": 5 (filas parejas: 9 -> 5+4, 6 -> 3+3), \"ancho_max\": 920, \"alto_max\": 340, \"y_max\": 1440 (solo en el cierre: la rejilla no baja de esa línea), \"tam_min\": 60 (si no cabe, todo se achica hasta aquí; si ni así, una fila más), \"nombre_tam_min\": 22, \"nombre_ancho_max\": 230 (con pocos jugadores el nombre usa el ancho que sobra), \"tam\": 96, \"forma\": \"circulo\", \"borde\": 5, \"borde_color\": \"contorno\", \"master_color\": \"activo\" (borde del máster), \"sombra\": \"acento\", \"sombra_d\": 6, \"nombres\": true, \"nombre_tam\": 26, \"nombre_color\", \"master_nombre_color\", \"nombre_ancho\" (ancho de cada celda; los nombres largos se acortan con …), \"nombre_mayusculas\", \"nombre_contorno\", \"separacion\", \"separacion_filas\", \"sin_avatar\": \"inicial\" (círculo con la inicial) | \"omitir\"}. Sin jugadores no se dibuja.",
+   "chip": "{\"tipo\": \"chip\", \"icono\": \"@servidor.icono\" (o ruta del kit), \"icono_tam\", \"icono_forma\", \"icono_borde\", \"icono_borde_color\", \"sin_icono\": \"omitir\" (no dibujar si falta el icono; por defecto sale sin icono), \"titulo\": \"{CAMPANA}\", \"subtitulo\": \"{SERVIDOR} · {jugadores_n} JUGADORES\", \"subtitulo_reserva\", fuentes/tamaños/colores/y como la capa marca, \"fondo\": \"chip\", \"ancho_max\": 700}. Como el chip de la marca pero con datos. Sin título ni subtítulo no se dibuja.",
+   "chat": "{\"tipo\": \"chat\", \"max\": 2, \"desde\": 0 (negativo = desde el final), \"con_adjuntos\": false, \"ancho\": 720, \"avatares\": true, \"avatar_tam\": 64, \"autor_tam\", \"texto_tam\", \"max_lineas\": 3, \"fondo\": \"chip\", \"autor_color\": \"activo\", \"texto_color\": \"texto\", \"radio\", \"separacion\", \"alinear\": \"izquierda\" | \"derecha\"}. Burbujas con mensajes del chat de la sesión (el avatar sale si el autor es un jugador). Sin chat no se dibuja."
+  }
+ },
+ "condiciones": {
+  "_que_es": "Mini-lenguaje de «si»/«si_no» (seguro: no ejecuta código). Se comprueba al cargar la plantilla: una condición mal escrita da error al validar, y si llega al render la capa no se dibuja (el video nunca se rompe).",
+  "existe / no vacío": "Solo el dato: \"servidor.icono\", \"jugadores\", \"campana\", \"chat\". Cuenta como vacío: ausente, \"\", 0, [] y {} (o listas/objetos sin nada lleno dentro).",
+  "comparar": "== y != (textos sin distinguir mayúsculas: \"grupo == 'mythos'\"); >, >=, <, <= con números; una lista se compara por su largo: \"jugadores >= 2\", \"chat > 0\".",
+  "in": "\"'Ana' in jugadores\" (busca por nombre, usuario o id), \"grupo in ['mythos', 'rolcito']\", \"'torre' in campana\" (contiene). También «not in».",
+  "lógica": "not, and, or y paréntesis: \"servidor.icono and jugadores >= 2\", \"not (grupo == 'mythos' or modo == 'tinieblas')\".",
+  "valores": "Textos entre comillas simples o dobles, números, true, false, null, listas ['a', 'b'].",
+  "datos": "Los mismos nombres que los marcadores: titulo, serie, episodio, juego, modo, sesion, fecha, hay_datos, origen, servidor (objeto: servidor.nombre, servidor.icono), canal_voz, canal_texto, canal, grupo, campana, inicio, fin, duracion_s, jugadores (lista: jugadores[0].avatar, jugadores.nombre), jugadores_n, jugadores_sin_master, master, chat, imagenes, notas, comunidad (nombre del servidor SOLO si es una comunidad externa; vacío si es de Tazón), creditos (lista de los que salen en la presentación), creditos_n, creditos_fuera, creditos_min_seg. Cada jugador trae además segundos_audio (medido en toda la sesión), creditos_clase (master | jugador | oyente), en_creditos (true/false) y creditos_motivo: \"creditos >= 1\", \"jugadores[0].segundos_audio >= 60\"."
+ },
+ "datos_partida": {
+  "_que_es": "Datos de la sesión que deja el bot de Discord (un sesion.json; formato version 1). Las rutas de imágenes son relativas a la carpeta de ese archivo. Sin datos, todo se dibuja como siempre y las capas que los piden no salen.",
+  "formato": "{\"version\":1,\"origen\":\"discord\",\"servidor\":{\"id\",\"nombre\",\"icono\"},\"canal_voz\":{\"id\",\"nombre\"},\"canal_texto\":{\"id\",\"nombre\"},\"grupo\",\"campana\",\"inicio\",\"fin\",\"duracion_s\",\"jugadores\":[{\"id\",\"nombre\",\"usuario\",\"avatar\",\"pista\",\"es_master\",\"segundos_hablados\"}],\"chat\":[{\"hora\",\"autor\",\"texto\",\"adjuntos\"}],\"imagenes\":[...],\"notas\"}",
+  "dónde se buscan": "1) momento.json del clip, clave «sesion_meta» (objeto o ruta a un .json); 2) trabajos/<clip>/sesion_meta.json o sesion.json; 3) carpeta del episodio: podcast/salida/<sesion>/, podcast/entrada/<sesion>/ o la carpeta del audio, con sesion_meta.json, sesion.json o episodio.json → «sesion_meta». (momento.json «sesion» es el id de la sesión, no estos datos.)",
+  "grupo y campaña": "Si el bot no los da pero el canal de voz se llama «grupo-campaña» (p. ej. mythos-la-torre-hueca), se sacan de ahí.",
+  "ejemplo": "sesion_ejemplo/sesion_ejemplo.json (datos FICTICIOS con icono, avatares e imágenes de prueba): con él se hacen las vistas «-datos» de las plantillas que usan datos.",
+  "probar": "python -I D:\\TAZON_PARA_DOS\\podcast\\tiktok\\etapas\\datos_sesion.py <id_clip> --probar \"jugadores >= 2\" --texto \"{GRUPO} · {jugadores}\"  ·  render.py <id> --sesion <sesion.json> (o --sin-datos)."
+ }
+}

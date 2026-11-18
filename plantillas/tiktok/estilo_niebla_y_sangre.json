@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Niebla y Sangre» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_niebla_y_sangre",
+ "nombre": "Estilo · Niebla y Sangre",
+ "descripcion": "Máximo contraste visual; utiliza colores saturados de la paleta Tinieblas para destacar en el feed de TikTok.",
+ "hereda": "comunidad",
+ "modo": "tinieblas",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/BarlowCondensed-ExtraBold.ttf",
+   "nombre": "Barlow Condensed ExtraBold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  }
+ },
+ "paletas": {
+  "tinieblas": {
+   "texto": "tinieblas.pergamino",
+   "activo": "tinieblas.vela",
+   "acento": "tinieblas.vela",
+   "bloque": "tinieblas.noche",
+   "etiqueta": "tinieblas.ceniza",
+   "sombra2": "tinieblas.vela",
+   "gancho_borde2": "tinieblas.vela",
+   "voces": [
+    "tinieblas.pergamino",
+    "tinieblas.noche",
+    "tinieblas.vela"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 140,
+   "max_palabras": 1
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": -5
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": 3
+    }
+   ]
+  }
+ }
+}

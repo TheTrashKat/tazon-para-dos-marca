@@ -1,0 +1,58 @@
+{
+ "_ayuda": "Hereda todo de «clasica» y añade capas que solo aparecen si el clip trae datos de la partida (bot de Discord: grupo, campaña, servidor, jugadores...). Sin datos sale idéntica a la clásica. Condiciones «si»/«si_no» y marcadores {grupo}, {jugadores}...: ver formato.json. Vista con datos ficticios: vista/discord-<modo>-datos.jpg (sesion_ejemplo/sesion_ejemplo.json).",
+ "version": 1,
+ "id": "discord",
+ "nombre": "Discord (con datos de la partida)",
+ "descripcion": "Como la clásica, pero si el bot de Discord dejó datos de la partida muestra un chip con el icono del servidor, la campaña y cuántos jugaron (arriba, bajo el sello) y, en el cierre, el grupo y la fecha y los avatares con el nombre de cada jugador (el máster con borde de color). Sin datos sale igual que la clásica.",
+ "hereda": "clasica",
+ "capas": {
+  "cierre": {
+   "partida": {
+    "_que_es": "Línea con datos de la partida, entre la etiqueta y los avatares: la comunidad (servidor de Discord) donde se jugó y la fecha. Solo si se sabe el servidor.",
+    "si": "servidor.nombre",
+    "texto": "UNA PARTIDA DE {SERVIDOR} · {FECHA}",
+    "fuente": "texto", "tam": 28, "minimo": 20, "ancho_max": 800, "color": "texto", "espaciado": 0.1,
+    "dy": 4, "avance": 52
+   },
+   "avatares": {
+    "_que_es": "Presentación de jugadores (créditos): avatares con su nombre, el máster primero y con borde «activo». Se decide con las grabaciones: el MÁSTER (el que fijó el comando del bot; si no, el de «Datos de la partida»; si no, el que más grabó; una marca por rol de Discord no cuenta) sale siempre; JUGADOR = grabó al menos «min_seg_audio» segundos en TODA la sesión (sale); OYENTE = menos (no sale). null = tiktok/config «creditos_min_seg_audio», 30 por defecto. El personaje no decide. Se corrige por sesión en el estudio (Créditos). La rejilla crece con cuántos salen: hasta «por_fila_max» por fila, filas parejas (9 -> 5+4) y, si no cabe entre «ancho_max»/«alto_max» y la línea «y_max» del cierre, todo se achica hasta «tam_min» (nombres hasta «nombre_tam_min»).",
+    "si": "creditos >= 1",
+    "fuente": "creditos", "min_seg_audio": null, "orden": "master_primero", "max": 12,
+    "_que_es_rejilla": "por_fila_max: máximo por fila; ancho_max/alto_max: caja máxima de la rejilla; y_max: la rejilla no baja de esta línea (coordenadas 1080x1920 del cierre); tam: tamaño máximo del avatar; tam_min: el mínimo al achicar.",
+    "por_fila_max": 5, "ancho_max": 920, "alto_max": 340, "y_max": 1440, "tam_min": 60, "nombre_tam_min": 22, "nombre_ancho_max": 230,
+    "tam": 108, "forma": "circulo", "borde": 5, "borde_color": "contorno", "master_color": "activo",
+    "sombra": "acento", "sombra_d": 6,
+    "nombres": true, "nombre_tam": 26, "nombre_color": "texto", "master_nombre_color": "activo", "nombre_ancho": 172, "nombre_dy": 8,
+    "separacion": 12, "separacion_filas": 12, "sin_avatar": "inicial",
+    "dy": 0, "avance": 4
+   }
+  }
+ },
+ "extras": [
+  {
+   "nombre": "partida",
+   "_que_es": "Chip de la partida bajo el sello: logo del servidor de Discord (la comunidad) + nombre de la mesa (el canal) + comunidad y quién dirige. Solo si hay datos de la partida. Entra al terminar el gancho (2,3 s) para no chocar con su destello.",
+   "tipo": "chip",
+   "si": "hay_datos",
+   "icono": "@servidor.icono", "icono_tam": 56, "icono_forma": "circulo", "icono_borde": 3, "icono_borde_color": "activo",
+   "titulo": "{MESA|PARTIDA DE ROL}", "titulo_fuente": "titular", "titulo_tam": 34, "titulo_color": "texto", "titulo_y": 5,
+   "subtitulo": "{SERVIDOR} · MÁSTER: {MASTER}", "subtitulo_reserva": "{SERVIDOR} · {jugadores_n} JUGADORES",
+   "subtitulo_fuente": "texto", "subtitulo_tam": 19, "subtitulo_color": "etiqueta", "subtitulo_y": 45, "espaciado": 0.12,
+   "fondo": "chip", "relleno": 8, "separacion": 16, "relleno_der": 24, "ancho_max": 700,
+   "x": 48, "y": 360, "anclaje": "arriba-izquierda", "opacidad": 1.0, "aparece": 2.3, "dura": null
+  },
+  {
+   "nombre": "hablando",
+   "_que_es": "Quién habla en cada momento del clip. Si el jugador tiene personaje (publicado en el canal de personajes de la mesa o puesto en «Datos de la partida»): la imagen y el nombre del PERSONAJE y debajo «INTERPRETA jugador»; si no, su foto de perfil de Discord y su nombre. El máster siempre con su foto, borde y rol en color «activo». Cambia sola según la transcripción. «usar_personaje»: false para mostrar siempre al jugador; «desde» = no antes de ese segundo (deja pasar el gancho); «solo_master»: true para mostrar solo al máster.",
+   "usar_personaje": true, "rol_personaje": "INTERPRETA {JUGADOR}",
+   "tipo": "hablando",
+   "si": "jugadores >= 1",
+   "tam": 84, "forma": "circulo", "borde": 5, "borde_color": "contorno", "master_color": "activo",
+   "nombre_fuente": "titular", "nombre_tam": 36, "nombre_color": "texto", "nombre_mayusculas": true, "nombre_y": 6,
+   "rol_master": "MÁSTER · NARRA", "rol_jugador": "JUGANDO", "rol_fuente": "texto", "rol_tam": 19,
+   "rol_color": "etiqueta", "master_rol_color": "activo", "espaciado": 0.12,
+   "fondo": "chip", "relleno": 8, "separacion": 14, "relleno_der": 26, "ancho_max": 560,
+   "x": 48, "y": 448, "anclaje": "arriba-izquierda", "opacidad": 1.0, "desde": 2.3, "minimo": 0.8, "solo_master": false
+  }
+ ]
+}

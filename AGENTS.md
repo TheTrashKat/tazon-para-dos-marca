@@ -161,6 +161,8 @@ Image fields take a local path in `render_editor.py` jobs (relative to the JSON 
 - Chapter cards: `separador_v` / `separador_h`. Podcast clip still: `audiograma`.
 - Covers: `video_portada` and `miniatura`.
 
+**TikTok clip templates (Estudio TikTok, :8778):** the branding of the podcast's vertical TikTok videos (logo chip, hook, subtitles, waveform, Spotify outro card, watermarks) lives in `plantillas/tiktok/<id>.json` (`clasica` = default, `oscura`; field docs in `formato.json`, default in `indice.json`, previews in `vista/`, viewer/editor `editor/tiktok.html`). Colors are kit tokens (`tazon.sun`, `tinieblas.vela`) or palette roles; `hereda` makes variants. The renderer is `D:\TAZON_PARA_DOS\podcast\tiktok\etapas\render.py`; rebuild previews with `python -I D:\TAZON_PARA_DOS\podcast\tiktok\etapas\plantillas_video.py --vistas`. Change the default template only if the user asks: `clasica` reproduces the published videos frame by frame.
+
 **Automatic editing:** to turn raw clips into a branded video, write a *guion* JSON (see `brand.json → video.montaje` and `video/ejemplos/`) and run `python -I tools/montaje.py guion.json`.
 - Formats: `9x16-marco` (horizontal clips framed in a Reel), `9x16` (full-screen vertical) and `16x9`.
 - Segments can be clips (`clip`), still photos with a slow pan (`foto`) or chapter cards (`separador`).

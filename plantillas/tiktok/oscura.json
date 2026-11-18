@@ -1,0 +1,9 @@
+{
+ "_ayuda": "Hereda todo de «clasica» y solo cambia lo que pone aquí (mezcla profunda: los objetos se mezclan, las listas se reemplazan). Qué significa cada campo: formato.json.",
+ "version": 1,
+ "id": "oscura",
+ "nombre": "Oscura (siempre Tinieblas)",
+ "descripcion": "La misma composición que la clásica, pero siempre con la paleta Tinieblas (noche, pergamino, vela, sangre) y el sello de Tinieblas, aunque el clip sea del modo Tazón.",
+ "hereda": "clasica",
+ "modo": "tinieblas"
+}

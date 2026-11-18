@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Receta de Sombras» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_receta_de_sombras",
+ "nombre": "Estilo · Receta de Sombras",
+ "descripcion": "Es la versión oscura oficial para mundos de terror o misterio, manteniendo la legibilidad necesaria para el consumo rápido en TikTok.",
+ "hereda": "comunidad",
+ "modo": "tinieblas",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/BarlowCondensed-ExtraBold.ttf",
+   "nombre": "Barlow Condensed ExtraBold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-SemiBold.ttf",
+   "nombre": "Barlow SemiBold"
+  }
+ },
+ "paletas": {
+  "tinieblas": {
+   "texto": "tinieblas.pergamino",
+   "activo": "tinieblas.vela",
+   "acento": "tinieblas.sangre",
+   "bloque": "tinieblas.abismo",
+   "etiqueta": "tinieblas.ceniza",
+   "sombra2": "tinieblas.sangre",
+   "gancho_borde2": "tinieblas.vela",
+   "voces": [
+    "tinieblas.pergamino",
+    "tinieblas.abismo",
+    "tinieblas.sangre"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 120,
+   "max_palabras": 2
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": -3
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": 2
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Sazón y Tinta» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_sazon_y_tinta",
+ "nombre": "Estilo · Sazón y Tinta",
+ "descripcion": "Mantiene la identidad core de la marca, ideal para episodios de aventuras heroicas o fantásticas con un tono acogedor y comunitario.",
+ "hereda": "comunidad",
+ "modo": "tazon",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-Medium.ttf",
+   "nombre": "Barlow Medium"
+  }
+ },
+ "paletas": {
+  "tazon": {
+   "texto": "tazon.cream",
+   "activo": "tazon.teal",
+   "acento": "tazon.coral",
+   "bloque": "tazon.teal",
+   "etiqueta": "tazon.sun",
+   "sombra2": "tazon.coral",
+   "gancho_borde2": "tazon.teal",
+   "voces": [
+    "tazon.cream",
+    "tazon.teal",
+    "tazon.coral"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 110,
+   "max_palabras": 3
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": 2
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": -1
+    }
+   ]
+  }
+ }
+}

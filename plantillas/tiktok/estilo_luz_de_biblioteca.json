@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Luz de Biblioteca» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_luz_de_biblioteca",
+ "nombre": "Estilo · Luz de Biblioteca",
+ "descripcion": "Respeta la estética acogedora de Tazón pero con el misterio de la sesión; ideal para clips de investigación y descubrimiento.",
+ "hereda": "comunidad",
+ "modo": "tazon",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-Medium.ttf",
+   "nombre": "Barlow Medium"
+  }
+ },
+ "paletas": {
+  "tazon": {
+   "texto": "tazon.cream",
+   "activo": "tazon.coral",
+   "acento": "tazon.teal",
+   "bloque": "tazon.teal",
+   "etiqueta": "tazon.sun",
+   "sombra2": "tazon.teal",
+   "gancho_borde2": "tazon.coral",
+   "voces": [
+    "tazon.cream",
+    "tazon.teal",
+    "tazon.teal"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 110,
+   "max_palabras": 3
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": 2
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": -1
+    }
+   ]
+  }
+ }
+}

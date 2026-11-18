@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Neon Engativá» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_neon_engativa",
+ "nombre": "Estilo · Neon Engativá",
+ "descripcion": "Estilo audaz para historias urbanas o modernas; utiliza una estética 'cyber-punk' local con colores vibrantes.",
+ "hereda": "comunidad",
+ "modo": "tazon",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-SemiBold.ttf",
+   "nombre": "Barlow SemiBold"
+  }
+ },
+ "paletas": {
+  "tazon": {
+   "texto": "tazon.cream",
+   "activo": "#00FFFF",
+   "acento": "#FF00FF",
+   "bloque": "tazon.teal",
+   "etiqueta": "tazon.coral",
+   "sombra2": "#FF00FF",
+   "gancho_borde2": "#00FFFF",
+   "voces": [
+    "tazon.cream",
+    "tazon.teal",
+    "#FF00FF"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 115,
+   "max_palabras": 2
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": -2
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": 1
+    }
+   ]
+  }
+ }
+}

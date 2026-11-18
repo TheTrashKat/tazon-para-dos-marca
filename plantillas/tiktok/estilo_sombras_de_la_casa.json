@@ -1,0 +1,63 @@
+{
+ "_ayuda": "Plantilla del estilo «Sombras de la Casa» (pestaña Estilo del Estudio TikTok, etapas/estilos.py). La rehace el Estudio al editar el estilo: no la edites a mano. Hereda «comunidad».",
+ "version": 1,
+ "id": "estilo_sombras_de_la_casa",
+ "nombre": "Estilo · Sombras de la Casa",
+ "descripcion": "Estilo audaz que utiliza la paleta de Tinieblas pero con un contraste más dramático para generar tensión.",
+ "hereda": "comunidad",
+ "modo": "tinieblas",
+ "fuentes": {
+  "titular": {
+   "archivo": "tools/fonts/Barlow-Bold.ttf",
+   "nombre": "Barlow Bold"
+  },
+  "texto": {
+   "archivo": "tools/fonts/Barlow-SemiBoldItalic.ttf",
+   "nombre": "Barlow SemiBold Italic"
+  }
+ },
+ "paletas": {
+  "tinieblas": {
+   "texto": "tinieblas.luna",
+   "activo": "#FF0000",
+   "acento": "tinieblas.sangre",
+   "bloque": "tinieblas.abismo",
+   "etiqueta": "tinieblas.ceniza",
+   "sombra2": "tinieblas.sangre",
+   "gancho_borde2": "#FF0000",
+   "voces": [
+    "tinieblas.luna",
+    "tinieblas.abismo",
+    "tinieblas.sangre"
+   ]
+  }
+ },
+ "capas": {
+  "subtitulos": {
+   "tam": 130,
+   "max_palabras": 2
+  },
+  "gancho": {
+   "lineas": [
+    {
+     "tam": 128,
+     "minimo": 60,
+     "fondo": "activo",
+     "texto": "contorno",
+     "sombra": "gancho_sombra1",
+     "borde": null,
+     "giro": 4
+    },
+    {
+     "tam": 146,
+     "minimo": 60,
+     "fondo": "contorno",
+     "texto": "texto",
+     "sombra": "sombra2",
+     "borde": "gancho_borde2",
+     "giro": -3
+    }
+   ]
+  }
+ }
+}
