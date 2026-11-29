@@ -1,6 +1,7 @@
 {
-  "_nota": "Configuración de la publicación automática. modo: 'aprobar' (default, nada sale sin tu OK) o 'automatico'.",
+  "_nota": "Configuración de la publicación automática. modo: 'aprobar' (default, nada sale sin tu OK) o 'automatico'. formato: 'post' o 'historia'; la plantilla de cada tipo (ludoteca, mesas_semana) la decide brand/publicaciones.json.",
   "cada_dias": 2,
+  "formato": "post",
   "modo": "aprobar",
   "hora_inicio": "10:00",
   "alternar": ["juegos", "mesas"],

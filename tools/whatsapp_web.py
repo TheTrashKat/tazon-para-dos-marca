@@ -132,11 +132,12 @@ VIDEOS_WA = SALIDA / "videos"
 REGISTRO_VIDEOS = SALIDA / "videos.json"
 
 
-def copia_whatsapp(clip):
+def copia_whatsapp(clip, origen=None):
     """Copia liviana del video del clip para WhatsApp (720x1280, ~2 Mb/s, AAC 96k → unos 6–12 MB): WhatsApp recorta o
-    rechaza videos pesados. Se codifica con la tarjeta de video (NVENC) y, si falla, con la CPU."""
+    rechaza videos pesados. Se codifica con la tarjeta de video (NVENC) y, si falla, con la CPU.
+    origen: otro MP4 (p. ej. la pieza de video de Publicaciones, salida\\rotacion\\<id>.mp4)."""
     import subprocess
-    origen = TRABAJOS / clip / "video.mp4"
+    origen = Path(origen) if origen else TRABAJOS / clip / "video.mp4"
     if not origen.exists():
         raise RuntimeError(f"el clip {clip} no tiene video.mp4")
     VIDEOS_WA.mkdir(parents=True, exist_ok=True)
@@ -378,7 +379,9 @@ def main():
             fuente = Path(a.mensaje_archivo) if a.mensaje_archivo else ROTACION / f"{a.pieza}.txt"
             texto = fuente.read_text(encoding="utf-8").strip() if fuente.exists() else ""
             anotar_pieza(a.pieza, {"estado": "enviando", "fecha": ahora, "chat": ", ".join(grupos), "error": ""})
-            imagen = jpg_de(png)
+            # pieza de video (material de Drive): va el MP4 (copia liviana) con el texto de pie; si no, la imagen como JPG
+            mp4 = ROTACION / f"{a.pieza}.mp4"
+            imagen = copia_whatsapp(f"pieza_{a.pieza}", mp4) if mp4.exists() else jpg_de(png)
             resultados = {}
             for chat in grupos:
                 try:

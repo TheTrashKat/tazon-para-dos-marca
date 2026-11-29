@@ -1,0 +1,19 @@
+{
+  "_nota": "Entrada de material desde Drive (tools/entrada_material.py). Cada subcarpeta de «raiz» = una publicación (fotos, video o audio + info.json opcional). Empieza con 3 min sin cambios o con LISTO.txt. Todo queda pendiente de aprobación en http://127.0.0.1:8790.",
+  "raiz": "G:\\Mi unidad\\Juegos de rol\\Tazón para Dos - Podcast\\_entrada_material",
+  "estable_min": 3,
+  "listo_espera_s": 30,
+  "intervalo_s": 30,
+  "video_corto_s": 12,
+  "_nota_video": "Videos de hasta video_corto_s segundos se pasan como clip (recorte 9:16); los más largos se montan con tools/montaje.py (estilo editorial) en un Reel de hasta reel_max_s.",
+  "reel_max_s": 30,
+  "fotogramas": 5,
+  "usar_vision": true,
+  "max_fotos_vision": 6,
+  "_nota_vision": "Visión: Ollama con el modelo de tools/publicaciones_auto.json (misma función analizar()).",
+  "usar_whisper": true,
+  "gpu_espera_s": 600,
+  "_nota_whisper": "faster-whisper como el Estudio TikTok (propios.transcribir, candado podcast/tiktok/_gpu.lock). Si la GPU sigue ocupada gpu_espera_s, la pieza sale sin transcripción y con aviso.",
+  "receta": "general",
+  "usuario": "@tazonparados"
+}

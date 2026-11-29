@@ -1,23 +1,34 @@
 """Página de administración de publicaciones de Tazón para Dos (solo local).
 
-Uso:  python -I tools/publicaciones_admin.py          -> http://127.0.0.1:8790
+Uso:  python -I tools/publicaciones_admin.py [--puerto 8790] [--salida <carpeta rotacion>]   -> http://127.0.0.1:8790
+      (--puerto y --salida sirven para probar en paralelo sin tocar el servicio que corre en :8790)
 
-Muestra la cola de salida/rotacion/estado.json con imagen y texto. Permite aprobar,
-rechazar, programar la fecha de cada pieza, cambiar cada cuántos días sale una pieza y
-el modo (aprobar / automatico), y marcar piezas como enviadas a WhatsApp.
-No envía nada a ninguna red: WhatsApp se envía a mano desde el botón de copiar/descargar,
-y Facebook queda pendiente hasta redesplegar el script de Apps Script.
+Piezas: salida/rotacion/estado.json + <id>.png/.txt (y <id>.historia.png, <id>.mp4 si es video, <id>.analisis.json,
+historial de versiones en salida/rotacion/_versiones/<id>/vN/). Aquí se revisan, se EDITAN (texto por red, plantilla,
+receta, fotos y su orden, enfoque, titular; en video segmentos, encuadre y subtítulos), se vuelven a generar
+(render_editor.py / montaje.py, vía entrada_material.py) y se APRUEBAN.
+Al aprobar, la pieza entra a la cola de publicaciones (tools/cola_publicaciones.py → salida/cola/cola.db, se crea al
+arrancar): un envío por red según brand/publicaciones.json, cada uno con su ruta: api (nube: Apps Script/Graph),
+navegador (Facebook: bot de Business Suite del Estudio TikTok :8778; WhatsApp grupo: tools/whatsapp_web.py) o
+compartir (canal y estado de WhatsApp: botón Compartir). La ruta de Facebook se elige por pieza.
+Reglas: sin consentimiento confirmado no se aprueba una pieza que lo pide; editar invalida la aprobación (y quita de la
+cola lo que aún no salió). El estado por red se copia a la pieza («envios») y a la BD de procesos (datos/bd_enganches.py).
+Los botones «Publicar en WhatsApp / Facebook» de cada pieza siguen para envíos sueltos y ensayos.
+Mesas: /mesas → publicaciones/mesas/mesas.json (fuera de git: tiene teléfonos de jugadores).
 """
 import base64, datetime as dt, json, pathlib, re, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REPO = ROOT.parent                                   # D:\TAZON_PARA_DOS (el kit de marca es un submódulo)
 try:                         # BD de procesos (enganche directo, 18-11-2026): estado de cada publicación y envíos
-    sys.path.append(r"D:\TAZON_PARA_DOS\datos")
+    sys.path.append(str(REPO / "datos"))
     import bd_enganches as BDE
 except Exception:
     BDE = None
-
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import cola_publicaciones as CP          # noqa: E402  cola → trabajador → registro (salida/cola/)
+import registro_publicaciones as REG     # noqa: E402  brand/publicaciones.json
 CFG_RUTA = ROOT / "tools" / "rotacion_config.json"
 OUT = ROOT / "salida" / "rotacion"
 ESTADO = OUT / "estado.json"
@@ -26,6 +37,9 @@ PAGINA_MESAS = ROOT / "tools" / "mesas_admin.html"
 PUERTO = 8790
 MODOS = ("aprobar", "automatico")
 ESTADOS = ("pendiente_aprobacion", "aprobada", "listo_automatico", "enviada_whatsapp", "rechazada")
+APROBADAS = ("aprobada", "listo_automatico", "enviada_whatsapp")
+CONSENTIMIENTOS = ("caras_ok", "solo_manos", "sin_personas")
+COLA = None                  # cola_publicaciones.Cola (se crea en iniciar_cola)
 
 
 def leer(ruta, defecto):
@@ -44,10 +58,12 @@ def piezas():
         txt = OUT / f"{c['id']}.txt"
         lista.append({**c,
                       "texto": txt.read_text(encoding="utf-8") if txt.exists() else "",
-                      "imagen": f"/img/{c['id']}.png" if (OUT / f"{c['id']}.png").exists() else None})
+                      "imagen": f"/img/{c['id']}.png" if (OUT / f"{c['id']}.png").exists() else None,
+                      **detalle_pieza(c)})
     return {"modo": cfg.get("modo"), "cada_dias": cfg.get("cada_dias"), "siguiente": estado.get("siguiente"),
             "ultima": estado.get("ultima"), "hoy": dt.date.today().isoformat(), "piezas": lista,
-            "facebook": estado_facebook(), "whatsapp": estado_whatsapp()}
+            "facebook": estado_facebook(), "whatsapp": estado_whatsapp(),
+            "cola": COLA.resumen() if COLA else None, "consentimientos": list(CONSENTIMIENTOS)}
 
 
 # ---------- WhatsApp: bot propio (tools\whatsapp_web.py, Chrome aparte en el puerto 9350; se vincula una vez) ----------
@@ -65,7 +81,7 @@ def estado_whatsapp():
             "ocupado": _wa["que"] if p and p.poll() is None else ""}
 
 
-TRABAJOS_TT = pathlib.Path(r"D:\TAZON_PARA_DOS\podcast\tiktok\trabajos")
+TRABAJOS_TT = REPO / "podcast" / "tiktok" / "trabajos"
 
 
 def videos_tiktok():
@@ -129,11 +145,12 @@ def lanzar_whatsapp(args, que):
         BDE.proceso_vigilado(_wa["proc"], "whatsapp", "pieza" if "--pieza" in args else "clip" if "--video" in args else None, el,
                              al_terminar=BDE.publicaciones_refrescar, servicio="publicaciones-tazon", origen=f"Publicaciones: {que}",
                              mesa=el.split("__")[0] if el and "__" in el else None, parametros={"args": [str(a) for a in args]})
+    return _wa["proc"]
 
 
 # ---------- Facebook: se publica con el Chrome del bot del Estudio TikTok (misma sesión y página que los Reels) ----------
 ESTUDIO = "http://127.0.0.1:8778"
-TIKTOK = pathlib.Path(r"D:\TAZON_PARA_DOS\podcast\tiktok")
+TIKTOK = REPO / "podcast" / "tiktok"
 
 
 def estado_facebook():
@@ -173,17 +190,23 @@ def cambiar_pieza(pid, **campos):
 _lock_nueva = threading.Lock()
 
 
-def nueva_pieza(png_data_url, texto="", titulo="", tipo="mesas", origen="editor de mesas"):
-    """Pieza hecha a mano en un editor del kit -> cola como pendiente_aprobacion (igual que el procesador)."""
-    m = re.match(r"data:image/png;base64,(.+)$", png_data_url or "", re.S)
-    if not m:
-        raise ValueError("falta la imagen PNG")
-    datos = base64.b64decode(m.group(1))
+def nueva_pieza(png_data_url, texto="", titulo="", tipo="mesas", origen="editor de mesas", extra=None, prefijo="editor",
+                archivos=None):
+    """Pieza hecha a mano en un editor del kit (o por entrada_material.py) -> cola como pendiente_aprobacion.
+    png_data_url: data:image/png;base64,… o los bytes del PNG. extra: campos más de la pieza (consentimiento, edicion…).
+    archivos: {sufijo: ruta} que se copian como <id><sufijo> (p. ej. {".mp4": …, ".historia.png": …})."""
+    if isinstance(png_data_url, (bytes, bytearray)):
+        datos = bytes(png_data_url)
+    else:
+        m = re.match(r"data:image/png;base64,(.+)$", png_data_url or "", re.S)
+        if not m:
+            raise ValueError("falta la imagen PNG")
+        datos = base64.b64decode(m.group(1))
     if not datos.startswith(b"\x89PNG") or len(datos) > 25_000_000:
         raise ValueError("imagen no válida")
     with _lock_nueva:
         estado = leer(ESTADO, {"siguiente": 0, "ultima": None, "cola": []})
-        base = "editor_" + dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+        base = f"{prefijo}_" + dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         pid, n = base, 1
         while any(c["id"] == pid for c in estado["cola"]) or (OUT / f"{pid}.png").exists():
             n += 1
@@ -191,9 +214,12 @@ def nueva_pieza(png_data_url, texto="", titulo="", tipo="mesas", origen="editor 
         OUT.mkdir(parents=True, exist_ok=True)
         (OUT / f"{pid}.png").write_bytes(datos)
         (OUT / f"{pid}.txt").write_text(texto or "", encoding="utf-8")
+        import shutil
+        for sufijo, ruta in (archivos or {}).items():
+            shutil.copy2(ruta, OUT / f"{pid}{sufijo}")
         estado["cola"].append({"id": pid, "fecha": dt.date.today().isoformat(), "tipo": tipo or "mesas",
                                "titulo": (titulo or "Pieza del editor")[:120], "estado": "pendiente_aprobacion",
-                               "origen": origen})
+                               "origen": origen, **(extra or {})})
         guardar(ESTADO, estado)
     if BDE: BDE.pieza(estado["cola"][-1])
     return pid
@@ -202,7 +228,7 @@ def nueva_pieza(png_data_url, texto="", titulo="", tipo="mesas", origen="editor 
 # ---------- Mesas (página /mesas): crear y administrar mesas, jugadores y su grupo de WhatsApp ----------
 # Campos como en la plataforma web (Firebase «mesas»): titulo, sistema, tipo, narra, fecha, inicio, fin, lugar, cupos, nivel,
 # descripcion. Más: color, estado, jugadores [{nombre, telefono, estado, invitado}], grupo {nombre, enlace}, notas.
-MESAS = pathlib.Path(r"D:\TAZON_PARA_DOS\publicaciones\mesas\mesas.json")
+MESAS = REPO / "publicaciones" / "mesas" / "mesas.json"     # fuera de git (.gitignore): nombres y teléfonos
 COMUNIDAD_WA = "https://chat.whatsapp.com/Gf85g13vkeuBiRvgvgYj1q"   # la de publicador.js
 CAMPOS_MESA = ("titulo", "sistema", "tipo", "narra", "fecha", "inicio", "fin", "lugar", "cupos", "nivel",
                "descripcion", "color", "estado", "notas")
@@ -265,11 +291,12 @@ def borrar_pieza(pid):
             return False
         papelera = OUT / "_borradas"
         papelera.mkdir(exist_ok=True)
-        for ext in (".png", ".txt", ".json"):
+        for ext in (".png", ".txt", ".json", ".mp4", ".historia.png", ".analisis.json", ".facebook.txt"):
             f = OUT / f"{pathlib.Path(pid).name}{ext}"
             if f.exists():
                 f.replace(papelera / f.name)
         guardar(ESTADO, estado)
+    quitar_de_cola(quitada)
     if BDE: BDE.pieza(quitada, borrada=True)
     return True
 
@@ -283,6 +310,336 @@ def cambiar_config(cada_dias=None, modo=None):
             raise ValueError("modo no válido")
         cfg["modo"] = modo
     guardar(CFG_RUTA, cfg)
+
+
+# ---------- Cola de publicaciones (tools/cola_publicaciones.py): aprobar → un envío por red con su ruta ----------
+TIPO_REGISTRO = {"mesas": "mesas_semana", "one shots": "mesas_semana", "juegos": "ludoteca", "ludoteca": "ludoteca",
+                 "material": "material", "evento": "evento", "episodio": "episodio", "mesa": "mesa", "partida": "mesa"}
+REDES_SIN_IMAGEN = ("tiktok",)          # el TikTok lo publica el Estudio con su propio flujo, no esta cola
+SUFIJOS_VERSION = (".png", ".txt", ".mp4", ".historia.png")
+_regen = {}
+
+
+def configurar(salida=None):
+    """Cambia la carpeta de piezas (pruebas en paralelo: --salida). La cola vive junto a ella: <salida>/../cola."""
+    global OUT, ESTADO
+    if salida:
+        OUT = pathlib.Path(salida).resolve()
+        ESTADO = OUT / "estado.json"
+    OUT.mkdir(parents=True, exist_ok=True)
+
+
+def pieza_de(pid):
+    return next((c for c in leer(ESTADO, {"cola": []})["cola"] if c.get("id") == pid), None)
+
+
+def tipo_registro(p):
+    t = p.get("tipo_registro") or TIPO_REGISTRO.get(str(p.get("tipo") or "").lower())
+    return t if t in REG.tipos() else None
+
+
+def redes_posibles(p):
+    """[{red, rutas, ruta_por_defecto, requiere_aprobacion}] según el registro (tipo de la pieza → redes)."""
+    t = tipo_registro(p)
+    nombres = REG.cargar()["tipos"][t].get("redes", []) if t else ["facebook", "instagram", "telegram", "whatsapp_grupo"]
+    out = []
+    for n in nombres:
+        if n in REDES_SIN_IMAGEN:
+            continue
+        r = REG.red(n)
+        if n == "whatsapp_estado" and not (OUT / f"{p['id']}.historia.png").exists() and not (OUT / f"{p['id']}.mp4").exists():
+            continue                     # el estado es 9:16: sin versión historia no se ofrece
+        out.append({"red": n, "rutas": r.get("rutas", []), "ruta_por_defecto": r.get("ruta_por_defecto"),
+                    "requiere_aprobacion": bool(r.get("requiere_aprobacion"))})
+    return out
+
+
+def motivo_no_aprobable(p):
+    if p.get("requiere_consentimiento") and not p.get("consentimiento_ok"):
+        return "falta confirmar consentimiento (marca en la pieza si hay caras con permiso, solo manos o sin personas)"
+    if p.get("regenerando"):
+        return "se está volviendo a generar: espera la vista previa"
+    if p.get("edicion_pendiente"):
+        return "tiene ediciones sin generar: pulsa «Volver a generar» y revisa la vista previa"
+    return ""
+
+
+def quitar_de_cola(p, estricto=True):
+    """Quita de la cola los envíos que aún no salieron (lo publicado no se borra de las redes)."""
+    if not p or not COLA:
+        return
+    for cid in p.get("cola_ids") or []:
+        try:
+            COLA.accion(cid, "quitar")
+        except ValueError as e:
+            if estricto and "publicando" in str(e):
+                raise ValueError("se está publicando ahora mismo en alguna red: espera a que termine")
+
+
+def invalidar(pid, motivo):
+    """Una edición invalida la aprobación: vuelve a pendiente y sale de la cola lo no publicado."""
+    p = pieza_de(pid)
+    if not p or (p.get("estado") not in APROBADAS and not p.get("cola_ids")):
+        return False
+    quitar_de_cola(p)
+    publicados = {r: e for r, e in (p.get("envios") or {}).items() if e.get("estado") == "publicado"}
+    cambiar_pieza(pid, estado="pendiente_aprobacion", cola_ids=[], envios=publicados,
+                  invalidada={"fecha": dt.datetime.now().isoformat(timespec="seconds"), "motivo": motivo})
+    return True
+
+
+def _hora_por_defecto(p):
+    hora = leer(CFG_RUTA, {}).get("hora_inicio") or "10:00"
+    try:
+        cuando = dt.datetime.fromisoformat(f"{p.get('fecha') or dt.date.today().isoformat()}T{hora}")
+    except ValueError:
+        cuando = dt.datetime.now()
+    return max(cuando, dt.datetime.now().replace(second=0, microsecond=0)).isoformat(timespec="minutes")
+
+
+def aprobar(pid, rutas=None, redes=None, publicar_en=None, grupos=None, ensayo=False):
+    """Aprobación humana: la pieza pasa a «aprobada» y se agenda en la cola, un envío por red con su ruta.
+    ensayo=True: se agenda como ensayo (nada se publica) y la pieza NO cambia de estado."""
+    if not COLA:
+        raise ValueError("la cola de publicaciones no está iniciada")
+    p = pieza_de(pid)
+    if not p:
+        raise LookupError("no existe la pieza")
+    bloqueo = motivo_no_aprobable(p)
+    if bloqueo and not ensayo:
+        raise ValueError(bloqueo)
+    if p.get("estado") == "rechazada" and not ensayo:
+        raise ValueError("está rechazada: cámbiala a pendiente antes de aprobarla")
+    posibles = {x["red"]: x for x in redes_posibles(p)}
+    elegidas = [r for r in (redes if redes is not None else (p.get("redes") or list(posibles))) if r in posibles]
+    if not elegidas:
+        raise ValueError("elige al menos una red (las posibles: " + ", ".join(posibles) + ")")
+    rutas = {**(p.get("rutas") or {}), **(rutas or {})}
+    rutas = {r: rutas.get(r) or posibles[r]["ruta_por_defecto"] for r in elegidas}
+    for r, ru in rutas.items():
+        if ru not in posibles[r]["rutas"]:
+            raise ValueError(f"{r}: la ruta «{ru}» no está permitida ({', '.join(posibles[r]['rutas'])})")
+    grupos = [g for g in (grupos or (p.get("whatsapp_config") or {}).get("grupos") or [leer(WA_CONFIG, {}).get("grupo")]) if g]
+    if "whatsapp_grupo" in elegidas and rutas["whatsapp_grupo"] == "navegador" and not grupos:
+        raise ValueError("elige el grupo de WhatsApp (arriba, «Grupo de destino»)")
+    cuando = publicar_en or _hora_por_defecto(p)
+    txt = OUT / f"{pid}.txt"
+    base = txt.read_text(encoding="utf-8") if txt.exists() else ""
+    por_red = p.get("textos_por_red") or {}
+    grupos_texto = {}                       # un elemento de la cola por texto distinto (casi siempre uno)
+    for r in elegidas:
+        grupos_texto.setdefault((por_red.get(r) or base).strip(), []).append(r)
+    if p.get("cola_ids"):
+        quitar_de_cola(p)                   # re-aprobar (o ensayo previo): lo no publicado se reemplaza
+    if not ensayo:
+        cambiar_pieza(pid, estado="aprobada")       # la cola exige la pieza aprobada (aprobación humana)
+    ids = []
+    try:
+        for mensaje, rs in grupos_texto.items():
+            ids.append(COLA.agendar({"tipo": "pieza", "ref": pid, "mensaje": mensaje, "publicar_en": cuando, "redes": rs,
+                                     "rutas": {r: rutas[r] for r in rs}, "grupos": grupos, "ensayo": ensayo}))
+    except Exception:
+        for cid in ids:                     # nada a medias: lo agendado se quita y la pieza vuelve a como estaba
+            try:
+                COLA.accion(cid, "quitar")
+            except ValueError:
+                pass
+        cambiar_pieza(pid, estado=p.get("estado"), cola_ids=[])
+        raise
+    campos = {"cola_ids": ids, "rutas": {**(p.get("rutas") or {}), **rutas}, "redes": elegidas, "publicar_en": cuando,
+              "whatsapp_config": {**(p.get("whatsapp_config") or {}), "grupos": grupos}}
+    if "facebook" in rutas:          # el Estudio lee facebook_config.ruta de la pieza (api = el bot no hace nada)
+        campos["facebook_config"] = {**(p.get("facebook_config") or {}), "ruta": rutas["facebook"]}
+    if not ensayo:
+        campos.update(estado="aprobada", aprobada={"fecha": dt.datetime.now().isoformat(timespec="seconds"),
+                                                   "version": p.get("version"), "por": "usuario (Publicaciones)"})
+    cambiar_pieza(pid, **campos)
+    espejo_envios()
+    return ids
+
+
+def espejo_envios():
+    """Copia el estado de cada envío de la cola a su pieza (pieza["envios"][red]) y a la BD de procesos."""
+    if not COLA:
+        return
+    items = {it["id"]: it for it in COLA.listar(1000) if it["tipo"] == "pieza"}
+    cambiadas = []
+    with _lock_nueva:
+        estado = leer(ESTADO, {"siguiente": 0, "ultima": None, "cola": []})
+        for c in estado["cola"]:
+            ids = c.get("cola_ids") or []
+            if not ids:
+                continue
+            envios = {r: e for r, e in (c.get("envios") or {}).items() if e.get("estado") == "publicado"}
+            for cid in ids:
+                it = items.get(cid)
+                for e in (it or {}).get("envios", []):
+                    envios[CP.AL_REGISTRO.get(e["red"], e["red"])] = {
+                        "estado": e["estado"], "ruta": e.get("ruta") or "", "via": e.get("via") or "",
+                        "error": e.get("ultimo_error") or "", "actualizado": e.get("actualizado") or "",
+                        "publicado_en": e.get("publicado_en") or "", "cola_id": cid, "ensayo": bool(it["ensayo"])}
+            if envios != (c.get("envios") or {}):
+                c["envios"] = envios
+                cambiadas.append(c)
+        if cambiadas:
+            guardar(ESTADO, estado)
+    if BDE:
+        for c in cambiadas:
+            BDE.pieza(c)
+
+
+def iniciar_cola(hilo=True):
+    """Crea salida/cola/ y la cola, con los bots de este servicio (Estudio :8778, WhatsApp) inyectados."""
+    global COLA
+    carpeta = OUT.parent / "cola"
+    carpeta.mkdir(parents=True, exist_ok=True)
+
+    def ocupado():
+        p = _wa["proc"]
+        return _wa["que"] if p and p.poll() is None else ""
+    COLA = CP.Cola(carpeta=carpeta, rotacion=OUT, trabajos_tt=TRABAJOS_TT, lanzar_whatsapp=lanzar_whatsapp,
+                   whatsapp_ocupado=ocupado, encolar_estudio=encolar_estudio, cambiar_pieza=cambiar_pieza,
+                   al_cambiar=espejo_envios)
+    if hilo:
+        COLA.iniciar()
+    return COLA
+
+
+# ---------- Consentimiento, edición, «Volver a generar» y versiones (piezas hechas desde material) ----------
+CAMPOS_EDICION = ("plantilla", "historia", "receta", "invertir", "titulo", "titulo2", "texto_pieza", "etiqueta", "fotos",
+                  "enfoques", "segmentos", "subtitulos", "encuadre", "modo_video", "cita", "portada")
+
+
+def marcar_consentimiento(pid, valor):
+    if valor not in CONSENTIMIENTOS:
+        raise ValueError("consentimiento no válido (caras_ok | solo_manos | sin_personas)")
+    p = pieza_de(pid)
+    if not p:
+        raise LookupError("no existe la pieza")
+    avisos = [a for a in (p.get("avisos") or []) if "consentimiento" not in a]
+    ok = cambiar_pieza(pid, consentimiento=valor, consentimiento_ok=True, avisos=avisos,
+                       consentimiento_marcado={"fecha": dt.datetime.now().isoformat(timespec="seconds"),
+                                               "por": "usuario (Publicaciones)", "valor": valor})
+    if valor != (p.get("consentimiento") or "") and p.get("estado") in APROBADAS:
+        invalidar(pid, "cambió el consentimiento")
+    return ok
+
+
+def editar(pid, cambios):
+    """Cambios de la vista de aprobación. Texto/titular/textos por red se aplican ya; los visuales dejan la pieza con
+    «edicion_pendiente» hasta «Volver a generar». Cualquier edición invalida una aprobación previa."""
+    p = pieza_de(pid)
+    if not p:
+        raise LookupError("no existe la pieza")
+    campos = {}
+    if "titulo_pieza" in cambios:
+        campos["titulo"] = str(cambios["titulo_pieza"]).strip()[:120] or p.get("titulo")
+    if "texto" in cambios:
+        (OUT / f"{pid}.txt").write_text(str(cambios["texto"])[:6000], encoding="utf-8")
+    if "textos_por_red" in cambios:
+        validas = {x["red"] for x in redes_posibles(p)}
+        campos["textos_por_red"] = {r: str(t)[:6000] for r, t in (cambios["textos_por_red"] or {}).items()
+                                    if r in validas and str(t).strip()}
+    visuales = {k: cambios[k] for k in CAMPOS_EDICION if k in cambios}
+    if visuales:
+        if not p.get("edicion"):
+            raise ValueError("esta pieza no se hizo desde material: cámbiala en su editor y vuelve a enviarla")
+        import entrada_material as EM
+        campos["edicion"] = EM.aplicar_cambios(p["edicion"], visuales)     # valida contra el registro y el kit
+        campos["edicion_pendiente"] = True
+    if not campos and "texto" not in cambios:
+        raise ValueError("no hay cambios")
+    cambiar_pieza(pid, **campos)
+    invalidar(pid, "editada")
+    return pieza_de(pid)
+
+
+def guardar_version(pid, nota=""):
+    """Copia los archivos actuales de la pieza a _versiones/<id>/vN (N = siguiente) y lo anota en la pieza."""
+    import shutil
+    p = pieza_de(pid)
+    # siguiente número = el mayor que exista + 1 (tras «volver a v1» no se pisa la v2)
+    n = max([int(v.get("n") or 0) for v in p.get("versiones") or []] + [int(p.get("version") or 0)]) + 1
+    d = OUT / "_versiones" / pid / f"v{n}"
+    while d.exists():
+        n += 1
+        d = OUT / "_versiones" / pid / f"v{n}"
+    d.mkdir(parents=True, exist_ok=True)
+    for suf in SUFIJOS_VERSION:
+        if (OUT / f"{pid}{suf}").exists():
+            shutil.copy2(OUT / f"{pid}{suf}", d / f"pieza{suf}")
+    guardar(d / "pieza.json", {k: p.get(k) for k in ("titulo", "edicion", "textos_por_red", "consentimiento")})
+    versiones = (p.get("versiones") or []) + [{"n": n, "fecha": dt.datetime.now().isoformat(timespec="seconds"), "nota": nota}]
+    cambiar_pieza(pid, version=n, versiones=versiones)
+    return n
+
+
+def regenerar(pid, esperar=False):
+    """Re-renderiza la pieza con su «edicion» (render_editor.py / montaje.py vía entrada_material) en un hilo."""
+    p = pieza_de(pid)
+    if not p:
+        raise LookupError("no existe la pieza")
+    if not p.get("edicion"):
+        raise ValueError("esta pieza no se hizo desde material: no hay qué volver a generar")
+    h = _regen.get(pid)
+    if h and h.is_alive():
+        raise ValueError("ya se está generando")
+    cambiar_pieza(pid, regenerando=True, error_regenerar="")
+
+    def trabajo():
+        try:
+            import entrada_material as EM
+            res = EM.renderizar(pid, pieza_de(pid)["edicion"], OUT)
+            cambiar_pieza(pid, regenerando=False, edicion_pendiente=False, avisos_render=res.get("avisos") or [])
+            guardar_version(pid, "vuelta a generar")
+        except Exception as e:  # noqa: BLE001 — queda visible en la pieza
+            cambiar_pieza(pid, regenerando=False, error_regenerar=f"{type(e).__name__}: {e}"[:600])
+    h = threading.Thread(target=trabajo, daemon=True, name=f"regenerar-{pid}")
+    _regen[pid] = h
+    h.start()
+    if esperar:
+        h.join()
+    return True
+
+
+def volver_a_version(pid, n):
+    import shutil
+    p = pieza_de(pid)
+    if not p:
+        raise LookupError("no existe la pieza")
+    d = OUT / "_versiones" / pid / f"v{int(n)}"
+    if not d.is_dir():
+        raise ValueError(f"no existe la versión v{n}")
+    for suf in SUFIJOS_VERSION:
+        f = d / f"pieza{suf}"
+        if f.exists():
+            shutil.copy2(f, OUT / f"{pid}{suf}")
+        elif suf in (".mp4", ".historia.png") and (OUT / f"{pid}{suf}").exists():
+            (OUT / f"{pid}{suf}").unlink()            # esa versión no tenía ese formato
+    datos = leer(d / "pieza.json", {})
+    cambiar_pieza(pid, **{k: v for k, v in datos.items() if k != "consentimiento" and v is not None},
+                  edicion_pendiente=False, version=int(n))
+    invalidar(pid, f"volvió a la versión v{n}")
+    return True
+
+
+def detalle_pieza(c):
+    """Lo que la página necesita además de la pieza: envíos, redes posibles, formatos, análisis y opciones de edición."""
+    pid = c["id"]
+    extra = {"redes_posibles": redes_posibles(c), "bloqueo": motivo_no_aprobable(c),
+             "historia": f"/media/{pid}.historia.png" if (OUT / f"{pid}.historia.png").exists() else None,
+             "video": f"/media/{pid}.mp4" if (OUT / f"{pid}.mp4").exists() else None}
+    an = leer(OUT / f"{pid}.analisis.json", None)
+    if an:
+        extra["analisis"] = {k: an.get(k) for k in ("tipo", "avisos", "resumen", "transcripcion", "personas", "analizadores")}
+    if c.get("edicion"):
+        try:
+            import entrada_material as EM
+            extra["opciones"] = EM.opciones(c["edicion"])
+            extra["fuentes"] = [{"ruta": f, "url": EM.url_fuente(pid, f)} for f in c["edicion"].get("fotos_disponibles") or []]
+        except Exception as e:  # noqa: BLE001
+            extra["opciones"] = {"error": str(e)[:200]}
+    return extra
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -336,6 +693,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(datos)))
             self.end_headers()
             self.wfile.write(datos)
+        elif ruta.startswith("/media/"):
+            archivo = OUT / pathlib.Path(ruta[7:]).name
+            tipos = {".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4"}
+            if not archivo.exists() or archivo.suffix not in tipos:
+                return self._json({"error": "no existe"}, 404)
+            self._archivo(archivo, tipos[archivo.suffix])
+        elif ruta.startswith("/material/"):
+            import entrada_material as EM
+            archivo = EM.archivo_fuente(*ruta[len("/material/"):].split("/", 1)) if ruta.count("/") >= 3 else None
+            if not archivo:
+                return self._json({"error": "no existe"}, 404)
+            self._archivo(archivo, "image/jpeg")
+        elif ruta == "/api/cola":
+            self._json({"cola": COLA.listar() if COLA else [], "resumen": COLA.resumen() if COLA else None})
         elif ruta == "/api/mesas":
             self._json({"mesas": leer(MESAS, {"mesas": []})["mesas"], "comunidad": COMUNIDAD_WA})
         elif ruta.startswith("/img/"):
@@ -352,6 +723,15 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json({"error": "no encontrado"}, 404)
 
+    def _archivo(self, archivo, tipo):
+        datos = archivo.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(datos)))
+        self.send_header("Cache-Control", "no-store")         # tras «Volver a generar» se ve la imagen nueva
+        self.end_headers()
+        self.wfile.write(datos)
+
     def do_POST(self):
         largo = int(self.headers.get("Content-Length", 0))
         cuerpo = json.loads(self.rfile.read(largo) or b"{}")
@@ -364,8 +744,41 @@ class Handler(BaseHTTPRequestHandler):
                 fecha = cuerpo.get("fecha")
                 if fecha is not None:
                     dt.date.fromisoformat(fecha)
+                p = pieza_de(cuerpo.get("id", ""))
+                if not p:
+                    return self._json({"ok": False}, 404)
+                if estado in APROBADAS and motivo_no_aprobable(p):
+                    return self._json({"error": motivo_no_aprobable(p)}, 400)
+                if estado in ("rechazada", "pendiente_aprobacion") and p.get("cola_ids"):
+                    quitar_de_cola(p)
+                    cambiar_pieza(p["id"], cola_ids=[])
                 ok = cambiar_pieza(cuerpo.get("id", ""), estado=estado, fecha=fecha)
                 return self._json({"ok": ok}, 200 if ok else 404)
+            if ruta == "/api/aprobar":
+                ids = aprobar(cuerpo.get("id", ""), rutas=cuerpo.get("rutas"), redes=cuerpo.get("redes"),
+                              publicar_en=cuerpo.get("publicar_en") or None, grupos=cuerpo.get("grupos"),
+                              ensayo=bool(cuerpo.get("ensayo")))
+                return self._json({"ok": True, "cola_ids": ids})
+            if ruta == "/api/consentimiento":
+                return self._json({"ok": marcar_consentimiento(cuerpo.get("id", ""), cuerpo.get("valor"))})
+            if ruta == "/api/editar":
+                p = editar(cuerpo.get("id", ""), cuerpo.get("cambios") or {})
+                if cuerpo.get("regenerar") and p.get("edicion_pendiente"):
+                    regenerar(p["id"])
+                return self._json({"ok": True})
+            if ruta == "/api/regenerar":
+                return self._json({"ok": regenerar(cuerpo.get("id", ""))})
+            if ruta == "/api/version":
+                return self._json({"ok": volver_a_version(cuerpo.get("id", ""), int(cuerpo.get("n", 0)))})
+            if ruta == "/api/cola/accion":
+                if not COLA:
+                    return self._json({"error": "la cola no está iniciada"}, 400)
+                COLA.accion(cuerpo.get("cola_id", ""), cuerpo.get("que", ""), cuerpo.get("red") or None)
+                return self._json({"ok": True})
+            if ruta == "/api/cola/ajustes":
+                if not COLA:
+                    return self._json({"error": "la cola no está iniciada"}, 400)
+                return self._json({"ok": True, "ajustes": COLA.guardar_ajustes(cuerpo or {})})
             if ruta == "/api/mesas/guardar":
                 return self._json({"ok": True, "mesa": guardar_mesa(cuerpo.get("mesa") or {})})
             if ruta == "/api/mesas/borrar":
@@ -383,7 +796,8 @@ class Handler(BaseHTTPRequestHandler):
                 if "mensaje" in cuerpo:
                     (OUT / f"{pathlib.Path(pid).name}.facebook.txt").write_text(str(cuerpo["mensaje"]).strip()[:6000],
                                                                               encoding="utf-8")
-                r = encolar_estudio("facebook_imagen", [pid] + (["--ensayo"] if ensayo else []))
+                # botón suelto = bot de navegador (el Estudio acepta --ruta=navegador|api; con api no hace nada)
+                r = encolar_estudio("facebook_imagen", [pid, "--ruta=navegador"] + (["--ensayo"] if ensayo else []))
                 cambiar_pieza(pid, facebook={"estado": "en_cola", "fecha": dt.datetime.now().isoformat(timespec="seconds"),
                                              "ensayo": ensayo},
                               facebook_config={"mensaje": cuerpo.get("mensaje")} if "mensaje" in cuerpo else None)
@@ -465,13 +879,23 @@ class Handler(BaseHTTPRequestHandler):
                 cambiar_config(cuerpo.get("cada_dias"), cuerpo.get("modo"))
                 return self._json({"ok": True})
             self._json({"error": "no encontrado"}, 404)
+        except LookupError as e:
+            self._json({"error": str(e)}, 404)
         except (ValueError, TypeError) as e:
             self._json({"error": str(e)}, 400)
 
 
 def main():
-    print(f"Publicaciones: http://127.0.0.1:{PUERTO}  (Ctrl+C para detener)")
-    ThreadingHTTPServer(("127.0.0.1", PUERTO), Handler).serve_forever()
+    import argparse
+    ap = argparse.ArgumentParser(description="Publicaciones de Tazón para Dos (solo local)")
+    ap.add_argument("--puerto", type=int, default=PUERTO)
+    ap.add_argument("--salida", help="carpeta de piezas (por defecto salida/rotacion); la cola queda en <salida>/../cola")
+    ap.add_argument("--sin-trabajador", action="store_true", help="no arranca el hilo de la cola (pruebas)")
+    a = ap.parse_args()
+    configurar(a.salida)
+    iniciar_cola(hilo=not a.sin_trabajador)
+    print(f"Publicaciones: http://127.0.0.1:{a.puerto}  ·  piezas {OUT}  ·  cola {COLA.dir}  (Ctrl+C para detener)")
+    ThreadingHTTPServer(("127.0.0.1", a.puerto), Handler).serve_forever()
 
 
 if __name__ == "__main__":

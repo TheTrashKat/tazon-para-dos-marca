@@ -3,13 +3,30 @@ r"""Cola de publicaciones de Tazón para Dos (la usa Publicaciones :8790; patró
 Cada elemento de la cola es UNA pieza (salida\rotacion\<id>.png) o UN video del Estudio TikTok, con fecha y hora,
 mensaje y redes. Por cada red hay un «envío» (tabla envios, clave única cola_id + red: nunca se publica dos veces).
 
+Cada envío lleva su RUTA (brand/publicaciones.json → redes.<red>.rutas; se elige por pieza en la página):
+  api        → la NUBE (Apps Script + Graph/Telegram).
+  navegador  → un bot local (Facebook: Estudio TikTok :8778, acción facebook_imagen; WhatsApp grupo: whatsapp_web.py).
+  compartir  → no publica nadie: queda «listo para compartir»; pulsas Compartir y luego «Ya lo compartí»
+               (canal y estado de WhatsApp no tienen API).
+Los nombres de red son los del registro; «whatsapp» aquí = whatsapp_grupo del registro.
+
 Caminos:
-  - Facebook, Instagram, Telegram → NUBE (principal): el trabajador sube la imagen y agenda el anuncio en el Apps Script
+  - Facebook (ruta api), Instagram, Telegram → NUBE: el trabajador sube la imagen y agenda el anuncio en el Apps Script
     (acción cola_encolar con la clave CLAVE_COLA). La nube publica a la hora aunque el PC esté apagado, y el trabajador
     lee de vuelta el resultado por red (cola_estado).
-  - Facebook → RESPALDO (si Ajustes lo permite): si la nube dice «fallido» (sin token, error, agotado) o no está
-    configurada, encola facebook_imagen en el Estudio TikTok (:8778): el bot de navegador publica la pieza.
-  - WhatsApp → bot local (tools\whatsapp_web.py) a la hora; solo uno a la vez.
+  - Facebook (ruta navegador) → con la nube configurada, el anuncio se agenda en la nube con rutas.facebook="navegador"
+    y la nube lo DELEGA al PC: el trabajador sondea cola_navegador_pendientes, lo toma (cola_navegador_tomar), lo manda
+    al Estudio TikTok (:8778, facebook_imagen --ruta=navegador) y devuelve el resultado (cola_navegador_resultado).
+    Sin nube (o en ensayo): a la hora encola facebook_imagen --ruta=navegador directamente en el Estudio.
+    Si al bot le falta la sesión de Facebook (sale con 3, falta_sesion) el envío queda fallido, sin reintento solo.
+  - Facebook (ruta api) → RESPALDO (si Ajustes lo permite): si la nube dice «fallido» (sin token, error, agotado) o no
+    está configurada, encola facebook_imagen en el Estudio TikTok: el bot de navegador publica la pieza.
+  - Clips del Estudio (tipo video): Reel de Facebook/Instagram por la nube con video_rel = drive_rel de
+    podcast\tiktok\trabajos\<id>\drive_video.json (el Apps Script lo abre con DriveApp). Sin ese archivo, «programado».
+  - Piezas de video (pieza con <id>.mp4, material de Drive): por la nube SOLO si Ajustes → nube_reels (se manda el MP4
+    en base64; contrato por confirmar). Si no, queda «programado» con el aviso. facebook_imagen no publica videos.
+  - WhatsApp grupo (ruta navegador) → bot local (tools\whatsapp_web.py) a la hora; solo uno a la vez. Solo piezas
+    aprobadas por una persona (agendar lo exige salvo en ensayo).
   - Si el PC estaba apagado: al encender publica lo atrasado, salvo lo que pase de «retraso_max_h» (24 h por defecto):
     eso queda «esperando confirmación» hasta que pulses «Publicar ya».
 Ensayo (por elemento): nada se publica. Nube → solo cola_probar (comprueba la clave y qué redes tiene configuradas);
@@ -17,16 +34,34 @@ Facebook de respaldo y WhatsApp → los ensayos de los bots (llenan todo y NO pu
 
 Archivos (todo en salida\cola\, que está en .gitignore): cola.db (SQLite), ajustes.json (incluye la clave: no se sube),
 mensajes\ (texto de cada envío para los bots), trabajador.log.
-Pruebas sin publicar nada:  python -I tools\cola_publicaciones.py --prueba
+Pruebas sin publicar nada (carpetas temporales, nube y bots falsos):  python -I tools\cola_publicaciones.py --prueba
 """
-import base64, datetime as dt, hashlib, io, json, pathlib, sqlite3, threading, time, urllib.request, uuid
+import base64, datetime as dt, hashlib, io, json, pathlib, sqlite3, sys, threading, time, urllib.request, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REDES = ("facebook", "instagram", "telegram", "whatsapp")
+sys.path.insert(0, str(ROOT / "tools"))
+import registro_publicaciones as REG  # noqa: E402  (rutas y formatos por red: brand/publicaciones.json)
+
+REDES = ("facebook", "instagram", "telegram", "whatsapp", "whatsapp_canal", "whatsapp_estado")
 NUBE = ("facebook", "instagram", "telegram")
+DEL_REGISTRO = {"whatsapp_grupo": "whatsapp"}           # nombre en el registro -> nombre en la cola
+AL_REGISTRO = {v: k for k, v in DEL_REGISTRO.items()}
 FINALES = ("publicado", "ensayo_ok", "cancelado")
 AJUSTES_DEF = {"url_nube": "", "clave": "", "respaldo_facebook": True, "retraso_max_h": 24,
-               "antelacion_dias": 7, "activo": True}
+               "antelacion_dias": 7, "activo": True, "nube_reels": False}
+
+
+def rutas_de(red):
+    """(rutas permitidas, ruta por defecto) de una red de la cola, según el registro."""
+    try:
+        r = REG.red(AL_REGISTRO.get(red, red))
+        return list(r.get("rutas") or []), r.get("ruta_por_defecto")
+    except KeyError:
+        return ["api"], "api"
+
+
+def red_cola(nombre):
+    return DEL_REGISTRO.get(nombre, nombre)
 ESPERA_NUBE_MIN = 60     # si la nube no ha hecho nada 60 min después de la hora, se avisa (y FB puede ir por respaldo)
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS publicaciones (
@@ -45,7 +80,8 @@ CREATE TABLE IF NOT EXISTS publicaciones (
 CREATE TABLE IF NOT EXISTS envios (
     cola_id TEXT NOT NULL, red TEXT NOT NULL,
     estado TEXT NOT NULL,            -- programado|en_nube|enviando|publicado|ensayo_ok|fallido|esperando_confirmacion|cancelado
-    via TEXT DEFAULT '',             -- nube | respaldo (bot de Facebook del Estudio) | bot (WhatsApp)
+    ruta TEXT DEFAULT '',            -- api | navegador | compartir (la elegida para esta pieza y red)
+    via TEXT DEFAULT '',             -- nube | respaldo | navegador (bot de Facebook del Estudio) | bot (WhatsApp) | compartir
     accion TEXT DEFAULT '',          -- pedido pendiente para el trabajador: publicar_ya | reintentar | cancelar
     intentos INTEGER DEFAULT 0, respaldo_usado INTEGER DEFAULT 0,
     ultimo_error TEXT DEFAULT '', detalle TEXT DEFAULT '', ref_externa TEXT DEFAULT '',
@@ -105,7 +141,7 @@ class Cola:
     """Toda la lógica. Las dependencias de afuera (nube, bots, reloj) se inyectan: así las pruebas no publican nada."""
 
     def __init__(self, carpeta=None, rotacion=None, trabajos_tt=None, ahora=ahora_local, nube=None,
-                 lanzar_whatsapp=None, whatsapp_ocupado=None, encolar_estudio=None, cambiar_pieza=None):
+                 lanzar_whatsapp=None, whatsapp_ocupado=None, encolar_estudio=None, cambiar_pieza=None, al_cambiar=None):
         self.dir = pathlib.Path(carpeta or ROOT / "salida" / "cola")
         self.rotacion = pathlib.Path(rotacion or ROOT / "salida" / "rotacion")
         self.trabajos_tt = pathlib.Path(trabajos_tt or r"D:\TAZON_PARA_DOS\podcast\tiktok\trabajos")
@@ -116,6 +152,7 @@ class Cola:
         self._wa_ocupado = whatsapp_ocupado or (lambda: "")
         self._estudio = encolar_estudio
         self._cambiar_pieza = cambiar_pieza
+        self._al_cambiar = al_cambiar           # aviso a Publicaciones: copia el estado por red a la pieza (y a la BD)
         self.procesos = {}                      # cola_id → proceso del bot de WhatsApp lanzado por la cola
         self.lock = threading.RLock()
         self.despertar = threading.Event()
@@ -125,6 +162,8 @@ class Cola:
         (self.dir / "mensajes").mkdir(exist_ok=True)
         with self._bd() as c:
             c.executescript(ESQUEMA)
+            if "ruta" not in [r[1] for r in c.execute("PRAGMA table_info(envios)")]:     # cola.db de antes de las rutas
+                c.execute("ALTER TABLE envios ADD COLUMN ruta TEXT DEFAULT ''")
 
     # ------------------------------------------------------------------ almacenamiento
     def _bd(self):
@@ -140,7 +179,7 @@ class Cola:
         for k in AJUSTES_DEF:
             if k in cambios and cambios[k] is not None:
                 v = cambios[k]
-                if k in ("respaldo_facebook", "activo"):
+                if k in ("respaldo_facebook", "activo", "nube_reels"):
                     v = bool(v)
                 elif k in ("retraso_max_h", "antelacion_dias"):
                     v = max(0, min(int(v), 24 * 30 if k == "retraso_max_h" else 60))
@@ -183,16 +222,26 @@ class Cola:
         return next((x for x in est.get("cola", []) if x.get("id") == pid), None)
 
     def agendar(self, d):
-        """Crea o edita un elemento. d: tipo, ref, mensaje, publicar_en, redes, grupos, modo, ensayo, id (editar)."""
+        """Crea o edita un elemento. d: tipo, ref, mensaje, publicar_en, redes, rutas {red: ruta}, grupos, modo, ensayo,
+        id (editar). Las redes pueden venir con el nombre del registro (whatsapp_grupo)."""
         tipo = d.get("tipo") or "pieza"
         ref = pathlib.Path(str(d.get("ref", ""))).name
         if tipo not in ("pieza", "video"):
             raise ValueError("tipo no válido")
-        redes = [r for r in REDES if r in (d.get("redes") or [])]
+        pedidas = [red_cola(r) for r in (d.get("redes") or [])]
+        redes = [r for r in REDES if r in pedidas]
         if not redes:
             raise ValueError("elige al menos una red")
-        if tipo == "video" and redes != ["whatsapp"]:
-            raise ValueError("los videos de TikTok solo se agendan para WhatsApp")
+        rutas = {}
+        for red in redes:
+            permitidas, defecto = rutas_de(red)
+            r = (d.get("rutas") or {}).get(red) or (d.get("rutas") or {}).get(AL_REGISTRO.get(red, red)) or defecto
+            if r not in permitidas:
+                raise ValueError(f"{red}: la ruta «{r}» no está permitida (el registro admite {', '.join(permitidas)})")
+            rutas[red] = r
+        if tipo == "video" and any(r not in ("whatsapp", "facebook", "instagram") or (r != "whatsapp" and rutas[r] != "api")
+                                   for r in redes):
+            raise ValueError("los clips de TikTok van a WhatsApp, o a Facebook/Instagram como Reel por la ruta api")
         ensayo = bool(d.get("ensayo"))
         if tipo == "pieza":
             p = self._pieza(ref)
@@ -210,7 +259,7 @@ class Cola:
         except ValueError:
             raise ValueError("fecha y hora no válidas")
         grupos = [str(g).strip()[:120] for g in (d.get("grupos") or []) if str(g).strip()][:10]
-        if "whatsapp" in redes and not grupos:
+        if "whatsapp" in redes and rutas.get("whatsapp") == "navegador" and not grupos:
             raise ValueError("elige al menos un grupo de WhatsApp")
         opciones = {"grupos": grupos, "modo": "enlace" if d.get("modo") == "enlace" else "video"}
         mensaje = str(d.get("mensaje", "")).strip()[:6000]
@@ -234,11 +283,12 @@ class Cola:
                 for red in redes:
                     e = envs.get(red)
                     if not e:
-                        c.execute("INSERT INTO envios (cola_id, red, estado, actualizado) VALUES (?,?,?,?)",
-                                  (cid, red, "programado", hoy))
+                        c.execute("INSERT INTO envios (cola_id, red, estado, ruta, actualizado) VALUES (?,?,?,?,?)",
+                                  (cid, red, "programado", rutas[red], hoy))
                     elif e["estado"] not in ("publicado",):
                         # vuelve a programado: la nube recibe los cambios (y conserva lo ya publicado por red)
-                        self._envio(c, cid, red, estado="programado", accion="", ultimo_error="", respaldo_usado=0)
+                        self._envio(c, cid, red, estado="programado", accion="", ultimo_error="", respaldo_usado=0,
+                                    ruta=rutas[red])
                 self.evento(c, cid, "", f"editado: {cuando:%Y-%m-%d %H:%M} · {', '.join(redes)}" + (" · ensayo" if ensayo else ""))
             else:
                 cid = f"c{cuando:%Y%m%d-%H%M}-{uuid.uuid4().hex[:4]}"
@@ -247,15 +297,24 @@ class Cola:
                           (cid, tipo, ref, titulo[:200], mensaje, cuando.isoformat(timespec="minutes"),
                            json.dumps(opciones, ensure_ascii=False), int(ensayo), hoy, hoy))
                 for red in redes:
-                    c.execute("INSERT INTO envios (cola_id, red, estado, actualizado) VALUES (?,?,?,?)",
-                              (cid, red, "programado", hoy))
-                self.evento(c, cid, "", f"agendado {tipo} {ref} para {cuando:%Y-%m-%d %H:%M} · {', '.join(redes)}"
+                    c.execute("INSERT INTO envios (cola_id, red, estado, ruta, actualizado) VALUES (?,?,?,?,?)",
+                              (cid, red, "programado", rutas[red], hoy))
+                self.evento(c, cid, "", f"agendado {tipo} {ref} para {cuando:%Y-%m-%d %H:%M} · "
+                            + ", ".join(f"{r} ({rutas[r]})" for r in redes)
                             + (" · ENSAYO" if ensayo else ""))
         self.despertar.set()
+        self._avisar()
         return cid
 
+    def _avisar(self):
+        if self._al_cambiar:
+            try:
+                self._al_cambiar()
+            except Exception as e:  # noqa: BLE001 — el aviso nunca frena la cola
+                self.ultimo_error_tick = f"al_cambiar: {e}"
+
     def accion(self, cid, que, red=None):
-        """Botones de la página: publicar_ya | reintentar | quitar."""
+        """Botones de la página: publicar_ya | reintentar | quitar | compartido (ruta compartir: ya lo compartiste)."""
         with self.lock, self._bd() as c:
             fila = c.execute("SELECT * FROM publicaciones WHERE id=?", (cid,)).fetchone()
             if not fila:
@@ -281,6 +340,17 @@ class Cola:
                     elif e["estado"] == "esperando_confirmacion":
                         self._envio(c, cid, e["red"], estado="programado", ultimo_error="")
                 self.evento(c, cid, "", "publicar ya (adelantado por ti)")
+            elif que == "compartido":
+                hechos = 0
+                for e in envs:
+                    if (red and e["red"] != red_cola(red)) or e["estado"] != "listo_compartir":
+                        continue
+                    hechos += 1
+                    self._envio(c, cid, e["red"], estado="ensayo_ok" if fila["ensayo"] else "publicado", via="compartir",
+                                publicado_en="" if fila["ensayo"] else self.ahora().isoformat(), ultimo_error="")
+                    self.evento(c, cid, e["red"], "compartido a mano (lo marcaste tú)")
+                if not hechos:
+                    raise ValueError("no hay envíos listos para compartir")
             elif que == "reintentar":
                 hechos = 0
                 for e in envs:
@@ -298,6 +368,7 @@ class Cola:
             else:
                 raise ValueError("acción no válida")
         self.despertar.set()
+        self._avisar()
 
     def listar(self, limite=200):
         with self._bd() as c:
@@ -348,8 +419,10 @@ class Cola:
                 self._acciones_nube()
                 self._programados()
                 self._leer_nube()
+                self._navegador_nube()
                 self._seguir_bots()
                 self.ultimo_error_tick = ""
+                self._avisar()
             except Exception as e:  # noqa: BLE001 — el hilo no debe morir; queda en el registro y en la página
                 self.ultimo_error_tick = f"{type(e).__name__}: {e}"
                 with self._bd() as c:
@@ -357,8 +430,8 @@ class Cola:
             self.ultimo_tick = self.ahora().isoformat()
 
     def _items(self, c, where, params=()):
-        return list(c.execute("SELECT p.*, e.red, e.estado AS e_estado, e.via, e.accion, e.intentos, e.respaldo_usado, "
-                              "e.lanzado_en, e.ultimo_error, e.actualizado AS e_actualizado FROM envios e "
+        return list(c.execute("SELECT p.*, e.red, e.estado AS e_estado, e.ruta, e.via, e.accion, e.intentos, e.respaldo_usado, "
+                              "e.lanzado_en, e.ultimo_error, e.ref_externa, e.actualizado AS e_actualizado FROM envios e "
                               "JOIN publicaciones p ON p.id = e.cola_id WHERE " + where, params))
 
     def _cancelaciones(self):
@@ -410,8 +483,9 @@ class Cola:
             filas = self._items(c, "e.estado='programado' AND p.cancelado=0")
             # 1) nube: se agenda con antelación (la nube publica a la hora aunque el PC se apague)
             por_item = {}
+            delega = self.nube_configurada()
             for f in filas:
-                if f["red"] in NUBE:
+                if f["red"] in NUBE and ((f["ruta"] or "api") == "api" or (self._fb_por_nube(f, delega))):
                     por_item.setdefault(f["id"], []).append(f)
             for cid, fs in por_item.items():
                 f = fs[0]
@@ -434,6 +508,16 @@ class Cola:
                     continue
                 if (cuando - momento).total_seconds() > float(aj["antelacion_dias"]) * 86400:
                     continue
+                aviso = ""
+                if self.es_video(f) and not aj.get("nube_reels"):
+                    aviso = "video: espera a que el Apps Script acepte Reels (Ajustes → nube_reels); sigue programado"
+                elif f["tipo"] == "video" and not self._video_rel(f):
+                    aviso = "clip: aún no está en Drive (falta drive_video.json en el trabajo del Estudio); sigue programado"
+                if aviso:
+                    for x in fs:
+                        if x["ultimo_error"] != aviso:
+                            self._envio(c, cid, x["red"], ultimo_error=aviso)
+                    continue
                 try:
                     r = self._subir_a_nube(c, f, [x["red"] for x in fs], publicar_ya=vencido)
                     for x in fs:
@@ -449,9 +533,32 @@ class Cola:
                     if vencido and fs[0]["intentos"] + 1 >= 3:
                         for x in fs:
                             self._sin_nube(c, x, f"la nube no responde: {e}")
-            # 2) WhatsApp: el bot local a la hora, de a uno
+            # 2) a la hora: Facebook por navegador (Estudio) y las redes de «compartir» (queda listo para ti)
             for f in filas:
-                if f["red"] != "whatsapp" or a_fecha(f["publicar_en"]) > momento:
+                if a_fecha(f["publicar_en"]) > momento:
+                    continue
+                ruta = f["ruta"] or rutas_de(f["red"])[1]
+                if ruta == "compartir":
+                    if f["ensayo"]:
+                        self._envio(c, f["id"], f["red"], estado="ensayo_ok", via="compartir", ultimo_error="")
+                        self.evento(c, f["id"], f["red"], "ensayo: quedaría listo para compartir (no se publicó)")
+                    else:
+                        self._envio(c, f["id"], f["red"], estado="listo_compartir", via="compartir", ultimo_error="")
+                        self.evento(c, f["id"], f["red"], "listo para compartir: pulsa Compartir y luego «Ya lo compartí»")
+                elif f["red"] == "facebook" and ruta == "navegador" and not self._fb_por_nube(f, self.nube_configurada()):
+                    if self._atrasado(f, momento):
+                        self._envio(c, f["id"], "facebook", estado="esperando_confirmacion",
+                                    ultimo_error=f"atrasado más de {aj['retraso_max_h']} h (¿PC apagado?): pulsa «Publicar ya» o quítalo")
+                        continue
+                    if self.es_video(f):
+                        aviso = "video: el bot de navegador (facebook_imagen) solo publica imágenes; usa la ruta api"
+                        if f["ultimo_error"] != aviso:
+                            self._envio(c, f["id"], "facebook", ultimo_error=aviso)
+                        continue
+                    self._respaldo_facebook(c, f, "ruta navegador elegida para esta pieza", via="navegador")
+            # 3) WhatsApp grupo (ruta navegador): el bot local a la hora, de a uno
+            for f in self._items(c, "e.estado='programado' AND p.cancelado=0 AND e.red='whatsapp'"):
+                if (f["ruta"] or "navegador") != "navegador" or a_fecha(f["publicar_en"]) > momento:
                     continue
                 if self._atrasado(f, momento):
                     self._envio(c, f["id"], "whatsapp", estado="esperando_confirmacion",
@@ -465,10 +572,24 @@ class Cola:
                 self._lanzar_whatsapp(c, f)
 
     def _subir_a_nube(self, c, f, redes, publicar_ya=False):
-        datos = {"id": f["id"], "titulo": f["titulo"], "texto": f["mensaje"], "redes": list(redes),
+        rutas = {r["red"]: r["ruta"] or "api" for r in c.execute("SELECT red, ruta FROM envios WHERE cola_id=?", (f["id"],))
+                 if r["red"] in redes}
+        datos = {"id": f["id"], "titulo": f["titulo"], "texto": f["mensaje"], "redes": list(redes), "rutas": rutas,
                  "publicar_en": f["publicar_en"], "publicar_ya": bool(publicar_ya)}
-        if f["tipo"] != "pieza":
-            raise RuntimeError("solo las piezas con imagen van a la nube")
+        if f["tipo"] == "video":
+            # clip del Estudio: la nube abre el MP4 en Drive (DriveApp) con video_rel; la miniatura va como imagen
+            datos["video_rel"] = self._video_rel(f)
+            mini = self.trabajos_tt / f["ref"] / "img" / "01.png"
+            if mini.exists():
+                jpg, h = imagen_para_nube(mini)
+                datos["imagen"] = {"mime": "image/jpeg", "hash": h, "datos": base64.b64encode(jpg).decode()}
+            return self._nube("cola_encolar", datos)
+        if self.es_video(f):
+            # Reel (FB/IG): el Apps Script lo recibe como «video» (mp4 en base64) + la portada como imagen.
+            # Contrato a confirmar con el Apps Script (lo está ampliando otro agente); por eso nube_reels va apagado.
+            mp4 = (self.rotacion / f"{f['ref']}.mp4").read_bytes()
+            datos["video"] = {"mime": "video/mp4", "hash": hashlib.sha256(mp4).hexdigest()[:24],
+                              "datos": base64.b64encode(mp4).decode()}
         jpg, h = imagen_para_nube(self.rotacion / f"{f['ref']}.png")
         datos["imagen"] = {"mime": "image/jpeg", "hash": h}
         if f["imagen_hash"] != h:
@@ -483,9 +604,19 @@ class Cola:
         c.execute("UPDATE publicaciones SET imagen_hash=? WHERE id=?", (h, f["id"]))
         return r
 
+    def _fb_por_nube(self, f, nube_ok):
+        """Facebook por navegador va por la nube (que lo delega al PC) si hay nube y no es ensayo."""
+        return f["red"] == "facebook" and f["ruta"] == "navegador" and nube_ok and not f["ensayo"]
+
+    def _video_rel(self, f):
+        dv = _leer(self.trabajos_tt / f["ref"] / "drive_video.json", {}) or {}
+        return dv.get("drive_rel") or ""
+
     def _sin_nube(self, c, f, motivo):
         """La nube no puede: Facebook va por el respaldo (si se permite); lo demás queda fallido con el motivo."""
-        if f["red"] == "facebook" and self.ajustes()["respaldo_facebook"] and f["tipo"] == "pieza" and not f["respaldo_usado"]:
+        if f["red"] == "facebook" and f["ruta"] == "navegador" and f["tipo"] == "pieza":
+            self._respaldo_facebook(c, f, motivo + " · va directo al Estudio (ruta navegador)", via="navegador")
+        elif f["red"] == "facebook" and self.ajustes()["respaldo_facebook"] and f["tipo"] == "pieza" and not f["respaldo_usado"]:
             self._respaldo_facebook(c, f, motivo)
         else:
             self._envio(c, f["id"], f["red"], estado="fallido", via=f["via"] or "nube", ultimo_error=motivo[:400])
@@ -569,7 +700,11 @@ class Cola:
                     continue
                 aviso = (f"la nube no ha publicado {int(minutos)} min después de la hora: ¿está activo el disparador "
                          "«revisar»? (en el Apps Script ejecuta «instalar»)")
-                if f["red"] == "facebook" and self.ajustes()["respaldo_facebook"] and f["tipo"] == "pieza":
+                if f["red"] == "facebook" and f["ruta"] == "navegador":
+                    aviso = (f"la nube no ha delegado Facebook al PC {int(minutos)} min después de la hora "
+                             "(¿cola_navegador_pendientes responde?)")
+                    self._envio(c, f["id"], f["red"], ultimo_error=aviso)
+                elif f["red"] == "facebook" and self.ajustes()["respaldo_facebook"] and f["tipo"] == "pieza":
                     # se le quita Facebook a la nube ANTES del respaldo: así no puede salir dos veces
                     try:
                         quedan = [x["red"] for x in self._items(c, "e.cola_id=? AND e.estado='en_nube' AND e.red<>'facebook'",
@@ -585,27 +720,70 @@ class Cola:
                 else:
                     self._envio(c, f["id"], f["red"], ultimo_error=aviso)
 
+    def _navegador_nube(self):
+        """La nube delega al PC los anuncios con rutas.facebook="navegador": se piden, se toman y van al Estudio."""
+        if not self.nube_configurada() or not self._estudio:
+            return
+        with self._bd() as c:
+            if not self._items(c, "e.red='facebook' AND e.ruta='navegador' AND e.estado='en_nube' AND p.cancelado=0"):
+                return                                       # nada nuestro esperando: no se molesta a la nube
+            try:
+                r = self._nube("cola_navegador_pendientes", {}, timeout=60)
+            except Exception as e:  # noqa: BLE001
+                self.evento(c, "", "facebook", f"cola_navegador_pendientes falló: {e}", "error")
+                return
+            lista = r.get("pendientes") or r.get("anuncios") or r.get("lista") or []
+            for it in lista if isinstance(lista, list) else []:
+                aid = str((it or {}).get("anuncioId") or (it or {}).get("id") or "")
+                cid = aid[3:] if aid.startswith("pc-") else aid
+                f = next(iter(self._items(c, "e.cola_id=? AND e.red='facebook' AND e.ruta='navegador' AND e.estado='en_nube' "
+                                             "AND p.cancelado=0", (cid,))), None)
+                if not f:
+                    continue                                 # no es de esta cola (p. ej. el publicador web) o ya va
+                try:
+                    self._nube("cola_navegador_tomar", {"anuncioId": aid, "forzar": bool(f["intentos"])}, timeout=60)
+                except Exception as e:  # noqa: BLE001
+                    self._envio(c, cid, "facebook", ultimo_error=f"no pude tomarlo de la nube: {e}"[:400])
+                    continue
+                self._envio(c, cid, "facebook", ref_externa=aid, intentos=f["intentos"] + 1)
+                self._respaldo_facebook(c, f, "la nube lo delegó al PC (ruta navegador)", via="navegador")
+
+    def _devolver_a_nube(self, c, f, ok, url="", error=""):
+        """Resultado de un anuncio delegado (ref_externa = anuncioId) de vuelta a la nube."""
+        if not f["ref_externa"] or not self.nube_configurada():
+            return
+        try:
+            self._nube("cola_navegador_resultado", {"anuncioId": f["ref_externa"], "ok": bool(ok), "url": url or "",
+                                                    "error": error or ""}, timeout=60)
+        except Exception as e:  # noqa: BLE001 — la nube lo marcará «cortado» a los 30 min; queda en el registro
+            self.evento(c, f["id"], f["red"], f"no pude devolver el resultado a la nube: {e}", "error")
+
     # ------------------------------------------------------------------ bots locales
-    def _respaldo_facebook(self, c, f, motivo):
+    def es_video(self, f):
+        return f["tipo"] == "pieza" and (self.rotacion / f"{f['ref']}.mp4").exists()
+
+    def _respaldo_facebook(self, c, f, motivo, via="respaldo"):
+        """Facebook por el bot de navegador del Estudio: como respaldo de la nube o porque la ruta elegida es navegador."""
         if not self._estudio:
             self._envio(c, f["id"], "facebook", estado="fallido", ultimo_error=(motivo + " · sin respaldo disponible")[:400])
             return
         ensayo = bool(f["ensayo"])
         try:
             (self.rotacion / f"{f['ref']}.facebook.txt").write_text(f["mensaje"] or "", encoding="utf-8")
-            self._estudio("facebook_imagen", [f["ref"]] + (["--ensayo"] if ensayo else []))
+            self._estudio("facebook_imagen", [f["ref"], "--ruta=navegador"] + (["--ensayo"] if ensayo else []))
         except Exception as e:  # noqa: BLE001
-            self._envio(c, f["id"], "facebook", estado="fallido", via="respaldo",
-                        ultimo_error=f"{motivo} · el respaldo (Estudio) tampoco: {e}"[:400], respaldo_usado=1)
+            self._envio(c, f["id"], "facebook", estado="fallido", via=via,
+                        ultimo_error=f"{motivo} · el Estudio (bot de navegador) no respondió: {e}"[:400],
+                        respaldo_usado=int(via == "respaldo"))
             self.evento(c, f["id"], "facebook", f"respaldo falló: {e}", "error")
             return
         lanzado = self.ahora().isoformat(timespec="seconds")
         if self._cambiar_pieza:
             self._cambiar_pieza(f["ref"], facebook={"estado": "en_cola", "fecha": lanzado, "ensayo": ensayo, "origen": "cola"})
-        self._envio(c, f["id"], "facebook", estado="enviando", via="respaldo", lanzado_en=lanzado, respaldo_usado=1,
-                    ultimo_error=("respaldo: " + motivo)[:400])
-        self.evento(c, f["id"], "facebook", f"respaldo: en cola en el Estudio (bot de navegador){' · ensayo' if ensayo else ''}"
-                    f" · motivo: {motivo}", "aviso")
+        self._envio(c, f["id"], "facebook", estado="enviando", via=via, lanzado_en=lanzado, respaldo_usado=int(via == "respaldo"),
+                    ultimo_error=("respaldo: " + motivo)[:400] if via == "respaldo" else "")
+        self.evento(c, f["id"], "facebook", f"{via}: en cola en el Estudio (bot de navegador){' · ensayo' if ensayo else ''}"
+                    f" · motivo: {motivo}", "aviso" if via == "respaldo" else "info")
 
     def _lanzar_whatsapp(self, c, f):
         op = _leer_json(f["opciones"]) or {}
@@ -653,15 +831,20 @@ class Cola:
                 proc = self.procesos.get(f["id"]) if f["red"] == "whatsapp" else None
                 terminado = proc is not None and proc.poll() is not None
                 exito = {"enviada": "publicado", "publicada": "publicado", "ensayo_ok": "ensayo_ok"}.get(st)
-                det = json.dumps({k: v for k, v in r.items() if k in ("estado", "chat", "pantallazo", "error", "nota", "pagina")},
+                det = json.dumps({k: v for k, v in r.items() if k in ("estado", "chat", "pantallazo", "error", "nota", "pagina",
+                                                                      "url", "falta_sesion")},
                                  ensure_ascii=False)[:2000]
+                if f["red"] == "facebook" and f["via"] == "navegador" and (exito or st == "error") and not f["ensayo"]:
+                    self._devolver_a_nube(c, f, bool(exito), r.get("url", ""), r.get("error", ""))
                 if exito:
                     self._envio(c, f["id"], f["red"], estado=exito, detalle=det, ultimo_error=r.get("error", "")[:400] if st else "",
                                 publicado_en=momento.isoformat() if exito == "publicado" else "")
                     self.evento(c, f["id"], f["red"], {"publicado": "publicado por el bot", "ensayo_ok": "ensayo OK: no se publicó"}[exito])
                     self.procesos.pop(f["id"], None)
                 elif st == "error":
-                    self._envio(c, f["id"], f["red"], estado="fallido", detalle=det, ultimo_error=(r.get("error") or "error del bot")[:400])
+                    error = ("Falta iniciar sesión de Facebook (subir_facebook.bat --login)" if r.get("falta_sesion")
+                             else (r.get("error") or "error del bot"))
+                    self._envio(c, f["id"], f["red"], estado="fallido", detalle=det, ultimo_error=error[:400])
                     self.evento(c, f["id"], f["red"], "el bot falló: " + str(r.get("error", ""))[:300], "error")
                     self.procesos.pop(f["id"], None)
                 elif terminado:
@@ -677,18 +860,6 @@ class Cola:
                         self._envio(c, f["id"], f["red"], estado="fallido",
                                     ultimo_error=f"sin noticias del bot en {limite} min: revisa si salió antes de reintentar")
                         self.evento(c, f["id"], f["red"], "resultado desconocido del bot", "error")
-
-    def _nube(self, accion, datos, timeout=330):
-        try:
-            return self._nube(accion, datos, timeout) if False else self._nube_llamar(accion, datos, timeout)
-        except TypeError:
-            return self._nube_llamar(accion, datos, timeout)
-
-    def _nube_llamar(self, accion, datos, timeout):
-        try:
-            return self.__dict__["_nube_fn"](accion, datos, timeout=timeout)
-        except KeyError:
-            raise
 
     # ------------------------------------------------------------------ hilo
     def iniciar(self, cada_seg=60):
@@ -724,8 +895,134 @@ def estado_general(item):
         return "esperando_confirmacion"
     if any(e in ("enviando",) for e in est):
         return "publicando"
+    if any(e == "listo_compartir" for e in est):
+        return "por_compartir"
     if all(e in ("publicado", "cancelado") for e in est) and "publicado" in est:
         return "publicado"
     if all(e in ("ensayo_ok", "cancelado") for e in est):
         return "ensayo_ok"
     return "programado"
+
+
+# ---------------------------------------------------------------------- prueba (nada sale a ninguna red)
+def prueba():
+    """Ensayo con carpetas temporales, nube falsa (stubs del Apps Script) y bots falsos: nada sale a ninguna red.
+    Comprueba: rutas por red, Facebook navegador delegado por la nube (pendientes → tomar → Estudio → resultado),
+    Facebook navegador directo sin nube, compartir, clips con video_rel, piezas de video sin nube_reels y falta_sesion."""
+    import tempfile
+    from PIL import Image
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="cola_prueba_"))
+    rot, tt = tmp / "rotacion", tmp / "tt"
+    rot.mkdir()
+    (tt / "clip1" / "img").mkdir(parents=True)
+    (tt / "clip1" / "video.mp4").write_bytes(b"\0")
+    Image.new("RGB", (720, 1280), "#28203B").save(tt / "clip1" / "img" / "01.png")
+    (tt / "clip1" / "drive_video.json").write_text(json.dumps({"mp4": "G:/x.mp4", "drive_raiz": "G:/", "drive_rel": "tiktok/clip1.mp4"}),
+                                                   encoding="utf-8")
+    for pid in ("p1", "p2", "p3"):
+        Image.new("RGB", (1080, 1350), "#55C4BF").save(rot / f"{pid}.png")
+    (rot / "estado.json").write_text(json.dumps({"cola": [{"id": x, "estado": "aprobada", "titulo": x} for x in ("p1", "p2", "p3")]}),
+                                     encoding="utf-8")
+    llamadas, nube_anuncios = [], {}
+    reloj = [dt.datetime(2026, 12, 1, 9, 0)]
+    sin_sesion = {"p3"}
+
+    def nube(accion, datos, timeout=0):
+        llamadas.append(("nube", accion, json.loads(json.dumps({k: v for k, v in datos.items() if k != "imagen"}))))
+        if accion == "cola_encolar":
+            nube_anuncios["pc-" + datos["id"]] = datos
+            return {"ok": True, "imagen_subida": True, "estado": {"redes": {r: {"estado": "pendiente"} for r in datos["redes"]}}}
+        if accion == "cola_estado":
+            return {"ok": True, "anuncios": {i: {"redes": {r: {"estado": "publicado", "ids": [r + "1"]}
+                                                           for r in nube_anuncios.get("pc-" + i, {}).get("redes", [])
+                                                           if nube_anuncios["pc-" + i]["rutas"].get(r) == "api"}}
+                                             for i in datos["ids"]}}
+        if accion == "cola_navegador_pendientes":
+            return {"ok": True, "pendientes": [{"anuncioId": a} for a, d in nube_anuncios.items()
+                                               if d["rutas"].get("facebook") == "navegador" and not d.get("_tomado")]
+                    + [{"anuncioId": "web-ajeno"}]}
+        if accion == "cola_navegador_tomar":
+            nube_anuncios[datos["anuncioId"]]["_tomado"] = True
+        return {"ok": True}
+
+    def estudio(accion, args):
+        llamadas.append(("estudio", accion, list(args)))
+        assert "--ruta=navegador" in args, args
+        est = json.loads((rot / "estado.json").read_text(encoding="utf-8"))
+        for c in est["cola"]:
+            if c["id"] == args[0]:
+                c["facebook"] = ({"estado": "error", "falta_sesion": True, "error": "sin sesión"} if c["id"] in sin_sesion else
+                                 {"estado": "ensayo_ok" if "--ensayo" in args else "publicada", "url": "https://fb/x"})
+                c["facebook"]["fecha"] = (reloj[0] + dt.timedelta(seconds=5)).isoformat()
+        (rot / "estado.json").write_text(json.dumps(est), encoding="utf-8")
+        return {"ok": True}
+
+    avisos = []
+    q = Cola(carpeta=tmp / "cola", rotacion=rot, trabajos_tt=tt, ahora=lambda: reloj[0], nube=nube,
+             encolar_estudio=estudio, lanzar_whatsapp=lambda a, q: llamadas.append(("wa", a)), al_cambiar=lambda: avisos.append(1))
+    q.guardar_ajustes({"url_nube": "https://script.google.com/x/exec", "clave": "k" * 24})
+    # 1) con nube: FB navegador delegado + IG api + canal compartir
+    cid = q.agendar({"tipo": "pieza", "ref": "p1", "publicar_en": "2026-12-01T10:00", "mensaje": "hola",
+                     "redes": ["facebook", "instagram", "whatsapp_canal"], "rutas": {"facebook": "navegador"}})
+    try:
+        q.agendar({"tipo": "pieza", "ref": "p1", "publicar_en": "2026-12-01T10:00", "redes": ["instagram"],
+                   "rutas": {"instagram": "navegador"}})
+        raise AssertionError("debió rechazar instagram por navegador")
+    except ValueError:
+        pass
+    # clip del Estudio como Reel por api (video_rel)
+    cid_clip = q.agendar({"tipo": "video", "ref": "clip1", "publicar_en": "2026-12-01T10:00", "redes": ["instagram"], "mensaje": "clip"})
+    q.tick()                                    # 09:00: todo lo de nube se agenda con antelación
+    enc = [x[2] for x in llamadas if x[1] == "cola_encolar"]
+    p1 = next(d for d in enc if d["id"] == cid)
+    assert p1["rutas"] == {"facebook": "navegador", "instagram": "api"}, p1["rutas"]
+    assert next(d for d in enc if d["id"] == cid_clip)["video_rel"] == "tiktok/clip1.mp4"
+    reloj[0] = dt.datetime(2026, 12, 1, 10, 1)
+    q.tick()                                    # 10:01: IG leído de la nube; FB pendiente → tomar → Estudio; canal listo
+    q.tick()                                    # el bot dejó resultado → publicado y resultado devuelto a la nube
+    envs = {e["red"]: e for e in next(x for x in q.listar() if x["id"] == cid)["envios"]}
+    assert envs["facebook"]["estado"] == "publicado" and envs["facebook"]["via"] == "navegador", envs["facebook"]
+    assert envs["instagram"]["estado"] == "publicado", envs["instagram"]
+    assert envs["whatsapp_canal"]["estado"] == "listo_compartir", envs["whatsapp_canal"]
+    res = [x[2] for x in llamadas if x[1] == "cola_navegador_resultado"]
+    assert res and res[0]["anuncioId"] == "pc-" + cid and res[0]["ok"] and res[0]["url"] == "https://fb/x", res
+    assert sum(1 for x in llamadas if x[0] == "estudio") == 1, "el Estudio debe llamarse una sola vez"
+    q.accion(cid, "compartido", "whatsapp_canal")
+    assert next(x for x in q.listar() if x["id"] == cid)["estado"] == "publicado"
+    # 2) falta de sesión: fallido con el mensaje, sin reintento solo
+    cid3 = q.agendar({"tipo": "pieza", "ref": "p3", "publicar_en": "2026-12-01T10:00", "redes": ["facebook"],
+                      "rutas": {"facebook": "navegador"}, "mensaje": "x"})
+    for _ in range(3):
+        q.tick()
+    e3 = next(x for x in q.listar() if x["id"] == cid3)["envios"][0]
+    assert e3["estado"] == "fallido" and "subir_facebook.bat --login" in e3["ultimo_error"], e3
+    n_estudio = sum(1 for x in llamadas if x[0] == "estudio")
+    q.tick()
+    assert sum(1 for x in llamadas if x[0] == "estudio") == n_estudio, "no debe reintentar solo"
+    # 3) sin nube: FB navegador directo al Estudio, nada a la nube
+    q.guardar_ajustes({"url_nube": ""})
+    a = q.ajustes(); a["url_nube"] = ""
+    (q.dir / "ajustes.json").write_text(json.dumps(a), encoding="utf-8")
+    antes = len([x for x in llamadas if x[0] == "nube"])
+    cid2 = q.agendar({"tipo": "pieza", "ref": "p2", "publicar_en": "2026-12-01T10:00", "redes": ["facebook"],
+                      "rutas": {"facebook": "navegador"}, "mensaje": "y", "ensayo": True})
+    q.tick(); q.tick()
+    e2 = next(x for x in q.listar() if x["id"] == cid2)["envios"][0]
+    assert e2["estado"] == "ensayo_ok", e2
+    assert len([x for x in llamadas if x[0] == "nube"]) == antes, "sin nube no se llama a la nube"
+    # 4) pieza de video sin nube_reels: queda programada con aviso
+    q.guardar_ajustes({"url_nube": "https://script.google.com/x/exec"})
+    (rot / "p2.mp4").write_bytes(b"\0" * 10)
+    cid4 = q.agendar({"tipo": "pieza", "ref": "p2", "publicar_en": "2026-12-01T10:00", "redes": ["instagram"], "mensaje": "v"})
+    q.tick()
+    e4 = next(x for x in q.listar() if x["id"] == cid4)["envios"][0]
+    assert e4["estado"] == "programado" and "Reels" in e4["ultimo_error"], e4
+    assert avisos, "al_cambiar no se llamó"
+    print("PRUEBA OK ·", len(llamadas), "llamadas a stubs (nube/Estudio/WhatsApp) ·", tmp)
+
+
+if __name__ == "__main__":
+    if "--prueba" in sys.argv:
+        prueba()
+    else:
+        print(__doc__)

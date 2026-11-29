@@ -70,7 +70,7 @@ Use it for World of Darkness pieces (Mage, Werewolf, Changeling) and Bogotá/Eng
 
 ## Editable template editor (preferred for routine posts)
 
-`editor/` is a web editor with 80 editable templates. **For routine content, prefer it over writing new SVG:**
+`editor/` is a web editor with 80+ editable templates. **For routine content, prefer it over writing new SVG:**
 - weekly event
 - general post or story
 - call for stories
@@ -93,12 +93,20 @@ Rules for the editor:
 - When adding a template, use `D.fit()` and `D.wrap()` (they measure real font metrics) for every user-editable text, and keep the layout rules above.
 - Color combinations come from `RECIPES` in `primitives.js`: general, mesa, convocatoria, podcast.
 
+## Publication registry (which template for which post)
+
+`brand/publicaciones.json` is the **single source** of publication type × format × network: which kit template each type (`mesa` with its style families, `mesas_semana`, `ludoteca`, `episodio`, `evento`, `material`, `clip`) uses in each format (`post`, `historia`, `enlace`, `portada_spotify`…), and which formats and routes each network accepts. Read it through `tools/registro_publicaciones.py` (`plantilla(tipo, formato, familia)`, `red(nombre)`, `formato_para_red()`); never hard-code template ids in tools. `python -I tools/registro_publicaciones.py --validar` must say OK after you rename or add templates. `tools/rotacion.py` and `tools/publicaciones_auto.py` pick their templates from it (format from `tools/rotacion_config.json → formato`).
+
+**Mesas editor (`editor/mesas-editor.html`)** no longer has its own HTML/CSS design: it loads `brand-data.js`, `primitives.js` and `templates.js` and draws with the kit using the registry. One table → type `mesa` (chosen style and format post/historia/enlace); several tables or an Excel/CSV campaign → `mesas_semana` (`mesas_rol_*`). It keeps the form, Excel/CSV import and `#datos=` from `tools/mesas_admin.html`, exports PNGs at the template size and sends them to `http://127.0.0.1:8790/api/nueva_pieza` with `tipo`, `formato` and `plantilla`.
+
 ## Template catalog (what to copy for each request)
 
 | Request | Template(s) | Generator |
 |---|---|---|
 | "Invite people this Saturday" / weekly agenda | `evento_vertical`, `evento_historia` | `build_social()`, `info_card(AGENDA)`, `chips(ACTIVIDADES)` |
-| Announce a role-playing session (partida) with date, time, seats, level | `partida_post`, `partida_historia` (editor, group «Partidas»; optional photo) | used by the publisher https://thetrashkat.github.io/tazon-partidas/ (repo TheTrashKat/tazon-partidas), which posts to Telegram, Facebook, Instagram and the website |
+| Announce a role-playing session (partida) with date, time, seats, level | `partida_post`, `partida_historia` (editor, group «Partidas»; optional photo; optional `lema` = one-line GM phrase), plus the styles `partida_boleto_*`, `partida_afiche_*`, `partida_ficha_*` | used by the publisher https://thetrashkat.github.io/tazon-partidas/ (repo TheTrashKat/tazon-partidas), which posts to Telegram, Facebook, Instagram and the website |
+| Link post for Facebook / Telegram (1200×630, 1.91:1) | `partida_enlace` (partida fields + `enlace` URL), `podcast_enlace` (podcast fields), `evento_enlace` (event fields) | editor templates; text left, photo or illustration right; keep key text above y ≈ 556 because Facebook may cover the bottom strip with the link title |
+| Several role-playing tables in one image (weekly summary) / family board-game day | `mesas_rol_post`, `mesas_rol_historia` (3 tables per image) / `ludoteca_post`, `ludoteca_historia` | used by `tools/rotacion.py`, `tools/publicaciones_auto.py` and `editor/mesas-editor.html` |
 | Explain the process / educational post | `carrusel_01`…`carrusel_05` | `build_social()`, slides 2–4 loop over `brand.json → process` |
 | General brand post / story | `post_cuadrado`, `historia` | static |
 | Podcast promo | `podcast_cuadrado`, `podcast_historia` | `build_templates()` |

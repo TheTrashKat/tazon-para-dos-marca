@@ -9,7 +9,21 @@ Modo 'automatico': la pieza se marca lista para que el publicador la envíe (no 
 import datetime as dt, json, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import registro_publicaciones as registro  # noqa: E402  (brand/publicaciones.json: qué plantilla usa cada tipo)
+
 CFG = json.loads((ROOT / "tools" / "rotacion_config.json").read_text(encoding="utf-8"))
+# Tipo de publicación del registro para cada tipo de la rotación
+TIPO_REGISTRO = {"juegos": "ludoteca", "mesas": "mesas_semana"}
+
+
+def plantilla(tipo_rotacion):
+    """Plantilla del kit según el registro (formato de rotacion_config.json → 'formato', por defecto post)."""
+    formato = CFG.get("formato", "post")
+    tid = registro.plantilla(TIPO_REGISTRO[tipo_rotacion], formato)
+    if not tid:
+        raise SystemExit(f"El registro no tiene formato '{formato}' para {TIPO_REGISTRO[tipo_rotacion]}")
+    return tid
 OUT = ROOT / "salida" / "rotacion"
 ESTADO = OUT / "estado.json"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -50,7 +64,7 @@ def job_juegos(item, receta, invertir, nombre):
          "lugar": CFG["lugar"], "contacto": CFG["contacto"]}
     for i, (j, d) in enumerate(item["juegos"][:4], 1):
         v[f"j{i}"], v[f"d{i}"] = j, d
-    return [{"template": "ludoteca_post", "values": v, "output": f"salida/rotacion/{nombre}.png"}]
+    return [{"template": plantilla("juegos"), "values": v, "output": f"salida/rotacion/{nombre}.png"}]
 
 
 def job_mesas(item, receta, nombre):
@@ -60,7 +74,7 @@ def job_mesas(item, receta, nombre):
         v[f"n{i}"], v[f"t{i}"], v[f"i{i}"], v[f"h{i}"] = m["nombre"], m["tipo"], m["inicio"], m["horario"]
         v[f"b{i}"], v[f"d{i}"], v[f"p{i}"], v[f"m{i}"], v[f"c{i}"] = m["buscamos"], m["desc"], m["nivel"], m["master"], m["color"]
         v[f"url{i}"] = m.get("url", "")
-    return [{"template": "mesas_rol_post", "values": v, "output": f"salida/rotacion/{nombre}.png"}]
+    return [{"template": plantilla("mesas"), "values": v, "output": f"salida/rotacion/{nombre}.png"}]
 
 
 def texto(tipo, item):
@@ -96,6 +110,7 @@ def main_generar():
     (OUT / f"{nombre}.txt").write_text(texto(tipo, item), encoding="utf-8")
     fecha = proxima_fecha(estado).isoformat()
     estado["cola"].append({"id": nombre, "fecha": fecha, "tipo": tipo, "titulo": item["titulo"],
+                           "plantilla": jobs[0]["template"], "formato": CFG.get("formato", "post"),
                            "estado": "pendiente_aprobacion" if CFG["modo"] == "aprobar" else "listo_automatico"})
     estado["siguiente"] += 1
     estado["ultima"] = fecha

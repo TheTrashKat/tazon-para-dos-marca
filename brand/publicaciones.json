@@ -1,0 +1,244 @@
+{
+  "_que_es": "Registro único: qué plantilla del kit (editor/templates.js) usa cada tipo de publicación en cada formato, y qué formatos y rutas acepta cada red. Lo leen tools/registro_publicaciones.py (PC), publicador.js (partidas) y el Estudio TikTok. Si cambias una plantilla de un tipo, cámbiala solo aquí.",
+  "version": 1,
+  "formatos": {
+    "post": {
+      "w": 1080,
+      "h": 1350,
+      "nota": "4:5, el formato base de feed"
+    },
+    "cuadrado": {
+      "w": 1080,
+      "h": 1080,
+      "nota": "1:1"
+    },
+    "historia": {
+      "w": 1080,
+      "h": 1920,
+      "nota": "9:16, historias y estado de WhatsApp"
+    },
+    "enlace": {
+      "w": 1200,
+      "h": 630,
+      "nota": "1.91:1, Facebook y Telegram con enlace"
+    },
+    "portada_spotify": {
+      "w": 3000,
+      "h": 3000,
+      "nota": "portada de episodio"
+    },
+    "video_vertical": {
+      "w": 1080,
+      "h": 1920,
+      "nota": "Reel / TikTok MP4 H.264 + AAC"
+    }
+  },
+  "redes": {
+    "facebook": {
+      "formatos": [
+        "post",
+        "enlace",
+        "historia"
+      ],
+      "video": "reel",
+      "rutas": [
+        "api",
+        "navegador"
+      ],
+      "ruta_por_defecto": "api",
+      "nota": "api = Graph API desde el Apps Script (imagen y Reel). navegador = bot de Business Suite del Estudio TikTok. Se elige por publicación."
+    },
+    "instagram": {
+      "formatos": [
+        "post",
+        "historia"
+      ],
+      "video": "reel",
+      "mime": "image/jpeg",
+      "rutas": [
+        "api"
+      ],
+      "ruta_por_defecto": "api",
+      "nota": "Solo JPEG. Sin enlaces clicables en el texto."
+    },
+    "telegram": {
+      "formatos": [
+        "post",
+        "enlace"
+      ],
+      "video": "video",
+      "rutas": [
+        "api"
+      ],
+      "ruta_por_defecto": "api"
+    },
+    "whatsapp_grupo": {
+      "formatos": [
+        "post"
+      ],
+      "video": "video",
+      "rutas": [
+        "navegador",
+        "compartir"
+      ],
+      "ruta_por_defecto": "navegador",
+      "requiere_aprobacion": true,
+      "nota": "Sin API oficial para grupos. Bot de WhatsApp Web (tools/whatsapp_web.py) solo tras aprobación humana."
+    },
+    "whatsapp_canal": {
+      "formatos": [
+        "post"
+      ],
+      "video": "video",
+      "rutas": [
+        "compartir"
+      ],
+      "ruta_por_defecto": "compartir",
+      "nota": "Sin API oficial para canales: botón Compartir con imagen y texto listos."
+    },
+    "whatsapp_estado": {
+      "formatos": [
+        "historia"
+      ],
+      "video": "video",
+      "rutas": [
+        "compartir"
+      ],
+      "ruta_por_defecto": "compartir"
+    },
+    "tiktok": {
+      "formatos": [],
+      "video": "video",
+      "rutas": [
+        "navegador"
+      ],
+      "ruta_por_defecto": "navegador"
+    }
+  },
+  "tipos": {
+    "mesa": {
+      "nota": "Mesa o partida de rol. 'familias' son los estilos que el GM o el admin pueden elegir; el primero es el de por defecto.",
+      "familias": {
+        "clasica": {
+          "post": "partida_post",
+          "historia": "partida_historia"
+        },
+        "boleto": {
+          "post": "partida_boleto_post",
+          "historia": "partida_boleto_historia"
+        },
+        "afiche": {
+          "post": "partida_afiche_post",
+          "historia": "partida_afiche_historia"
+        },
+        "ficha": {
+          "post": "partida_ficha_post",
+          "historia": "partida_ficha_historia"
+        }
+      },
+      "enlace": "partida_enlace",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
+      ]
+    },
+    "mesas_semana": {
+      "nota": "Resumen de varias mesas (rotación).",
+      "post": "mesas_rol_post",
+      "historia": "mesas_rol_historia",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo"
+      ]
+    },
+    "ludoteca": {
+      "post": "ludoteca_post",
+      "historia": "ludoteca_historia",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo"
+      ]
+    },
+    "episodio": {
+      "post": "podcast_cuadrado",
+      "historia": "podcast_historia",
+      "enlace": "podcast_enlace",
+      "portada_spotify": "podcast_episodio",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo",
+        "whatsapp_canal"
+      ]
+    },
+    "clip": {
+      "nota": "El MP4 sale del Estudio TikTok con marca/plantillas/tiktok/<plantilla>.json.",
+      "video_vertical": "estudio_tiktok",
+      "portada": "video_portada",
+      "miniatura": "miniatura",
+      "redes": [
+        "tiktok",
+        "facebook",
+        "instagram",
+        "whatsapp_grupo"
+      ]
+    },
+    "evento": {
+      "post": "evento_vertical",
+      "historia": "evento_historia",
+      "enlace": "evento_enlace",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
+      ]
+    },
+    "material": {
+      "nota": "Material dejado en Drive (_entrada_material/<evento>/). Imagen: 1 foto = foto_*, 2 = comparada, 3+ = collage. Video: clip 9:16 o montaje editorial + portada. Audio: audiograma. Siempre queda pendiente de aprobación y consentimiento.",
+      "post": "foto_post",
+      "historia": "foto_historia",
+      "cuadrado": "foto_cuadrado",
+      "collage": "collage",
+      "cita": "foto_cita",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo"
+      ],
+      "comparada": "foto_comparada",
+      "portada_video": "video_portada",
+      "audiograma": "audiograma",
+      "video_vertical": "montaje_editorial",
+      "subtipos": {
+        "imagen": [
+          "post",
+          "historia",
+          "comparada",
+          "collage",
+          "cita"
+        ],
+        "video": [
+          "video_vertical",
+          "portada_video"
+        ],
+        "audio": [
+          "audiograma",
+          "video_vertical"
+        ]
+      }
+    }
+  }
+}

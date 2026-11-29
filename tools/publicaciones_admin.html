@@ -53,8 +53,10 @@
       </select>
       <button id="guardarCfg" class="ok">Guardar</button>
     </div>
-    <p class="aviso">Ninguna pieza sale a una red sin tu aprobación en modo "aprobar". WhatsApp y Facebook los publican bots
-      (WhatsApp: Chrome propio que se vincula una vez; Facebook: el Chrome del Estudio TikTok).</p>
+    <p class="aviso">Ninguna pieza sale a una red sin tu aprobación en modo "aprobar". Al aprobar, cada red queda en la cola
+      con su ruta: API (la nube publica a la hora), Navegador (Facebook: el Chrome del Estudio TikTok; WhatsApp grupo: Chrome
+      propio que se vincula una vez) o Compartir (canal y estado de WhatsApp). La ruta de Facebook se elige en cada pieza.</p>
+    <p class="aviso" id="colaInfo"></p>
     <div class="fila" id="wa" style="margin-top:8px"></div>
     <div class="fila" id="fb" style="margin-top:8px"></div>
   </section>
@@ -253,7 +255,8 @@ function fbTexto(f) {
   if (!f || !f.estado) return "";
   const cuando = f.fecha ? " · " + f.fecha.replace("T", " ").slice(0, 16) : "";
   const t = { en_cola: "Facebook: en cola en el Estudio…", publicando: "Facebook: publicando…", publicada: "✓ Publicada en Facebook",
-              ensayo_ok: "Facebook (ensayo): todo listo, no se publicó", error: "✗ Facebook: " + esc(f.error || "error") }[f.estado] || "Facebook: " + esc(f.estado);
+              ensayo_ok: "Facebook (ensayo): todo listo, no se publicó",
+              error: f.falta_sesion ? "✗ Falta iniciar sesión de Facebook (subir_facebook.bat --login)" : "✗ Facebook: " + esc(f.error || "error") }[f.estado] || "Facebook: " + esc(f.estado);
   return t + cuando + (f.pantallazo ? ` · <span title="${esc(f.pantallazo)}">pantallazo guardado</span>` : "");
 }
 
@@ -300,60 +303,208 @@ function pintarFacebook(fb) {
 }
 
 let refresco = null;
+// no repintar mientras editas (se perdería lo escrito): si hay un campo de una pieza con foco, se espera más
+function p_abierta() { const a = document.activeElement; return !!(a && a.closest && a.closest(".pieza") && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); }
 async function cargar() {
   const d = await api("/api/piezas");
   DATOS = d;
   if (!VIDEOS.length) cargarVideos();
   pintarFacebook(d.facebook);
   pintarWhatsapp(d.whatsapp);
+  const ci = d.cola || {}, aj = ci.ajustes || {};
+  document.getElementById("colaInfo").innerHTML = d.cola ? `Cola: ${aj.nube_configurada ? "nube configurada ✓" : "<b>nube sin configurar</b> (salida/cola/ajustes.json: url_nube y clave)"}
+    · trabajador ${ci.ultimo_tick ? "revisó a las " + esc(ci.ultimo_tick.slice(11, 16)) : "aún no revisa"}${ci.error ? ` · <span style="color:#b00020">${esc(ci.error)}</span>` : ""}` : "Cola: no iniciada";
   clearTimeout(refresco);
   if (d.whatsapp.ocupado || !d.whatsapp.sesion || d.piezas.some(p => (p.facebook && ["en_cola", "publicando"].includes(p.facebook.estado)) ||
-                                             (p.whatsapp && p.whatsapp.estado === "enviando"))) refresco = setTimeout(cargar, 5000);
+                                             (p.whatsapp && p.whatsapp.estado === "enviando") || p.regenerando ||
+                                             Object.values(p.envios || {}).some(e => ["enviando", "en_nube", "programado", "cancelando"].includes(e.estado))))
+    refresco = setTimeout(cargar, p_abierta() ? 15000 : 5000);
   document.getElementById("cada").value = d.cada_dias;
   document.getElementById("modo").value = d.modo;
   document.getElementById("resumen").textContent =
     `Hoy ${d.hoy} · próxima pieza ${d.piezas.length ? d.piezas[d.piezas.length-1].fecha : "—"} · ${d.piezas.length} en la cola`;
   const lista = document.getElementById("lista");
   if (!d.piezas.length) { lista.innerHTML = `<section class="panel"><p>No hay piezas en la cola. Se generan solas según la configuración.</p></section>`; return; }
-  lista.innerHTML = d.piezas.map(p => `
+  lista.innerHTML = d.piezas.map(htmlPieza).join("");
+}
+
+// ---------- Vista de aprobación: una pieza = vista previa + avisos + consentimiento + edición + redes (un estado por red)
+const RED_NOMBRE = { facebook: "Facebook", instagram: "Instagram", telegram: "Telegram", whatsapp_grupo: "WhatsApp (grupo)",
+                     whatsapp_canal: "WhatsApp (canal)", whatsapp_estado: "WhatsApp (estado)" };
+const RUTA_NOMBRE = { api: "API (nube)", navegador: "Navegador (bot)", compartir: "Botón Compartir" };
+const ENVIO_TXT = { programado: "programado", en_nube: "en la nube", enviando: "publicando…", publicado: "✓ publicado",
+                    ensayo_ok: "ensayo OK (no se publicó)", fallido: "✗ falló", esperando_confirmacion: "espera tu confirmación",
+                    listo_compartir: "listo para compartir", cancelado: "quitado", cancelando: "quitando…" };
+const CONSENT_TXT = { caras_ok: "Caras con permiso", solo_manos: "Solo manos", sin_personas: "Sin personas" };
+const APROBADA = p => ["aprobada", "listo_automatico", "enviada_whatsapp"].includes(p.estado);
+
+function htmlPieza(p) {
+  const ed = p.edicion || null, op = p.opciones || {}, env = p.envios || {};
+  const avisos = [...(p.avisos || []), ...(p.avisos_render || [])];
+  const bloqueo = p.bloqueo ? `<p class="aviso" style="color:#b00020;font-weight:700">⛔ No se puede aprobar: ${esc(p.bloqueo)}</p>` : "";
+  const consent = p.requiere_consentimiento ? `
+    <div class="fila" style="margin-top:8px;padding:8px 10px;border:2px dashed var(--ink);border-radius:10px;background:${p.consentimiento_ok ? "#E3F4F2" : "#FDE7EB"}">
+      <label>Consentimiento</label>
+      <select class="consentimiento">${p.consentimiento ? "" : `<option value="">— elige —</option>`}${(DATOS.consentimientos || []).map(c =>
+        `<option value="${c}" ${p.consentimiento === c ? "selected" : ""}>${esc(CONSENT_TXT[c] || c)}</option>`).join("")}</select>
+      <button class="sec marcarConsent">${p.consentimiento_ok ? "Cambiar" : "Confirmar consentimiento"}</button>
+      <span class="aviso">${p.consentimiento_ok ? "✓ confirmado" + (p.consentimiento_marcado ? " por ti el " + esc((p.consentimiento_marcado.fecha || "").replace("T", " ").slice(0, 16)) : " (info.json + revisión)")
+        : "falta confirmar: mira la foto antes"}${(p.analisis && p.analisis.personas && p.analisis.personas.caras) ? " · <b>la revisión vio caras</b>" : ""}</span>
+    </div>` : "";
+  const medios = `
+    ${p.imagen ? `<img src="${esc(p.imagen)}?v=${p.version || 0}" alt="${esc(p.titulo)}">` : `<p>Sin imagen</p>`}
+    ${p.historia ? `<p class="aviso">Historia (9:16):</p><img src="${esc(p.historia)}?v=${p.version || 0}" style="max-width:60%">` : ""}
+    ${p.video ? `<p class="aviso">Video:</p><video src="${esc(p.video)}?v=${p.version || 0}" controls preload="metadata" style="width:100%;border:2px solid #28203B;border-radius:10px"></video>` : ""}
+    <p class="aviso"><a class="boton" href="${esc(p.imagen)}" download="${esc(p.id)}.png">Descargar imagen</a></p>
+    ${(p.versiones || []).length ? `<p class="aviso">Versiones: ${(p.versiones || []).map(v => v.n === p.version
+        ? `<b>v${v.n}</b>` : `<a href="#" class="volverVersion" data-n="${v.n}" title="${esc(v.nota)} · ${esc(v.fecha)}">v${v.n}</a>`).join(" · ")}</p>` : ""}`;
+  return `
     <section class="panel pieza" data-id="${esc(p.id)}">
       <div class="grid">
-        <div>
-          ${p.imagen ? `<img src="${esc(p.imagen)}" alt="${esc(p.titulo)}">` : `<p>Sin imagen</p>`}
-          <p class="aviso"><a class="boton" href="${esc(p.imagen)}" download="${esc(p.id)}.png">Descargar imagen</a></p>
-        </div>
+        <div>${medios}</div>
         <div>
           <div class="fila" style="justify-content:space-between">
             <h2 style="margin:0">${esc(p.titulo)}</h2>
             <span class="estado ${esc(p.estado)}">${esc(ETIQUETA[p.estado] || p.estado)}</span>
           </div>
-          <p class="aviso">${esc(p.tipo)} · pieza ${esc(p.id)}</p>
+          <p class="aviso">${esc(p.tipo)}${p.subtipo ? " · " + esc(p.subtipo) : ""} · pieza ${esc(p.id)}${p.version ? " · v" + p.version : ""}${p.origen ? " · " + esc(p.origen) : ""}</p>
+          ${avisos.length ? `<ul class="aviso" style="background:#FFF4D6;border-radius:8px;padding:6px 6px 6px 24px;margin:6px 0">${avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+          ${p.invalidada && p.estado === "pendiente_aprobacion" ? `<p class="aviso">La aprobación anterior se anuló: ${esc(p.invalidada.motivo)}.</p>` : ""}
+          ${p.regenerando ? `<p class="aviso"><b>⏳ Volviendo a generar…</b></p>` : ""}
+          ${p.error_regenerar ? `<p class="aviso" style="color:#b00020">✗ ${esc(p.error_regenerar)}</p>` : ""}
+          ${p.edicion_pendiente && !p.regenerando ? `<p class="aviso"><b>Hay cambios sin generar.</b> Pulsa «Volver a generar».</p>` : ""}
+          ${consent}
           <div class="fila" style="margin-top:8px">
             <label>Fecha</label>
             <input type="date" class="fecha" value="${esc(p.fecha)}">
             <button class="sec guardarFecha">Guardar fecha</button>
           </div>
-          <label style="display:block;margin-top:10px">Texto</label>
+          <label style="display:block;margin-top:10px">Texto de la publicación</label>
           <textarea class="texto">${esc(p.texto)}</textarea>
+          <div class="acciones"><button class="sec guardarTexto">Guardar texto</button><button class="sec copiar">Copiar texto</button></div>
+          ${htmlTextosRed(p)}
+          ${ed ? htmlEdicion(p, ed, op) : ""}
+          ${htmlRedes(p, env)}
+          ${bloqueo}
           <div class="acciones">
-            <button class="ok aprobar">Aprobar</button>
             <button class="no rechazar">Rechazar</button>
-            <button class="sec copiar">Copiar texto</button>
-            <button class="ok wabot" ${["aprobada", "listo_automatico", "enviada_whatsapp"].includes(p.estado) ? "" : "disabled title='Primero apruébala'"}>Publicar en WhatsApp</button>
+            <button class="ok wabot" ${APROBADA(p) ? "" : "disabled title='Primero apruébala'"}>WhatsApp suelto</button>
             <button class="sec waensayo" title="El bot deja la foto y el texto listos en el grupo y NO envía">Ensayo WhatsApp</button>
             <button class="sec whatsapp" title="A mano: menú Compartir de Windows con la imagen y el texto">Compartir a mano</button>
             <button class="sec enviado">Marcar enviada a WhatsApp</button>
-            <button class="ok facebook" ${["aprobada", "listo_automatico", "enviada_whatsapp"].includes(p.estado) ? "" : "disabled title='Primero apruébala'"}>Publicar en Facebook</button>
+            <button class="ok facebook" ${APROBADA(p) ? "" : "disabled title='Primero apruébala'"}>Facebook suelto</button>
             <button class="sec fbensayo" title="Llena la publicación en Facebook y se detiene antes de «Publicar»">Ensayo Facebook</button>
-            <button class="no borrar" title="La quita de la cola; los archivos quedan en salida\rotacion\_borradas">Borrar</button>
+            <button class="no borrar" title="La quita de la cola; los archivos quedan en salida\\rotacion\\_borradas">Borrar</button>
           </div>
           <p class="aviso waestado">${waTexto(p.whatsapp)}</p>
           <p class="aviso fbestado">${fbTexto(p.facebook)}</p>
-          <div style="display:none">
-          </div>
         </div>
       </div>
-    </section>`).join("");
+    </section>`;
+}
+
+function htmlTextosRed(p) {
+  const redes = (p.redes_posibles || []).map(r => r.red), t = p.textos_por_red || {};
+  if (!redes.length) return "";
+  return `<details style="margin-top:8px"${Object.keys(t).length ? " open" : ""}><summary class="aviso">Texto distinto por red (opcional; vacío = el de arriba)</summary>
+    ${redes.map(r => `<label style="display:block;margin-top:6px">${esc(RED_NOMBRE[r] || r)}</label>
+      <textarea class="textoRed" data-red="${r}" style="min-height:70px">${esc(t[r] || "")}</textarea>`).join("")}
+    <div class="acciones"><button class="sec guardarTextosRed">Guardar textos por red</button></div></details>`;
+}
+
+function htmlEdicion(p, ed, op) {
+  const sel = (cls, opciones, actual, etiqueta = x => x) => `<select class="${cls}">${opciones.map(o =>
+    `<option value="${esc(o)}" ${o === actual ? "selected" : ""}>${esc(etiqueta(o))}</option>`).join("")}</select>`;
+  const fotos = (p.fuentes || []), dentro = ed.fotos || [];
+  const orden = [...dentro, ...fotos.map(f => f.ruta).filter(r => !dentro.includes(r))];
+  const fotosHtml = ed.tipo_material === "video" ? "" : `
+    <label style="display:block;margin-top:8px">Fotos (marca las que entran; ↑↓ cambia el orden; la primera es la principal)</label>
+    <div class="fotosEd" style="display:flex;flex-wrap:wrap;gap:8px">${orden.map(r => {
+      const f = fotos.find(x => x.ruta === r) || { url: "" };
+      return `<div class="fotoEd" data-ruta="${esc(r)}" style="width:120px;border:1px solid #ccc;border-radius:8px;padding:4px;background:#fff">
+        <img src="${esc(f.url)}" style="width:100%;height:80px;object-fit:cover;border-radius:6px">
+        <label style="text-transform:none;letter-spacing:0"><input type="checkbox" class="fotoSi" ${dentro.includes(r) ? "checked" : ""}> entra</label>
+        <div class="fila" style="gap:4px"><button class="sec subir" style="padding:2px 8px">↑</button><button class="sec bajar" style="padding:2px 8px">↓</button></div>
+        ${sel("enfoqueFoto", op.enfoques || [], (ed.enfoques || {})[r] || "centro")}
+      </div>`; }).join("")}</div>`;
+  const segs = (ed.segmentos || []);
+  const videoHtml = ed.tipo_material !== "video" ? "" : `
+    <div class="fila" style="margin-top:8px"><label>Modo</label>${sel("modoVideo", op.modos_video || ["clip", "montaje"], ed.modo_video,
+      x => x === "clip" ? "Clip (recorte 9:16)" : "Montaje editorial (montaje.py)")}
+      <label>Portada</label>${sel("portadaVideo", (op.fotogramas || []).map(f => f.ruta), ed.portada,
+        x => "fotograma " + ((op.fotogramas || []).find(f => f.ruta === x) || {}).t + " s")}</div>
+    <label style="display:block;margin-top:8px">Segmentos (inicio s · duración s · texto en pantalla · encuadre izquierda|centro|derecha|0–1) — dura ${esc((ed.video_info || {}).duracion)} s</label>
+    <textarea class="segmentos" style="min-height:90px;font-family:monospace">${esc(segs.map(s => [s.inicio, s.duracion, s.texto || "", s.encuadre].join(" | ")).join("\n"))}</textarea>
+    <label style="display:block;margin-top:8px">Subtítulos de la transcripción (t0 | t1 | texto) — se usan como texto de los segmentos que no lo tienen</label>
+    <textarea class="subtitulos" style="min-height:70px;font-family:monospace">${esc((ed.subtitulos || []).map(s => [s.t0, s.t1, s.texto].join(" | ")).join("\n"))}</textarea>`;
+  return `<details style="margin-top:10px" ${p.edicion_pendiente ? "open" : ""}><summary><b>Editar la pieza</b> <span class="aviso">(una edición anula la aprobación)</span></summary>
+    <div class="fila" style="margin-top:8px">
+      <label>Plantilla</label>${sel("plantilla", op.plantillas || [], ed.plantilla)}
+      ${(op.historias || []).length ? `<label>Historia</label>${sel("historiaPl", ["", ...op.historias], ed.historia || "", x => x || "sin historia")}` : ""}
+      <label>Receta</label>${sel("receta", op.recetas || [], ed.receta)}
+      <label style="text-transform:none"><input type="checkbox" class="invertir" ${ed.invertir ? "checked" : ""}> invertir colores</label>
+    </div>
+    <div class="fila" style="margin-top:8px">
+      <label>Titular</label><input class="titular" value="${esc(ed.titulo)}" style="flex:1;min-width:220px">
+      ${ed.tipo_material === "imagen" ? `<label>Línea 2 (historia)</label><input class="titular2" value="${esc(ed.titulo2 || "")}">` : ""}
+    </div>
+    <label style="display:block;margin-top:8px">Texto dentro de la imagen${ed.tipo_material === "audio" ? " / cita del audiograma" : ""}</label>
+    <textarea class="textoPieza" style="min-height:60px">${esc(ed.tipo_material === "audio" ? (ed.cita || "") : (ed.texto_pieza || ""))}</textarea>
+    ${fotosHtml}${videoHtml}
+    <div class="acciones"><button class="sec guardarEdicion">Guardar cambios</button>
+      <button class="ok regenerar" ${p.regenerando ? "disabled" : ""}>Volver a generar</button></div>
+  </details>`;
+}
+
+function htmlRedes(p, env) {
+  const elegidas = p.redes || (p.redes_posibles || []).map(r => r.red), rutas = p.rutas || {};
+  const filas = (p.redes_posibles || []).map(r => {
+    const e = env[r.red] || {}, ruta = rutas[r.red] || e.ruta || r.ruta_por_defecto;
+    const estado = e.estado ? `<b>${esc(ENVIO_TXT[e.estado] || e.estado)}</b>${e.ensayo ? " (ensayo)" : ""}${e.error ? ` <span style="color:#b00020">· ${esc(e.error)}</span>` : ""}` : "—";
+    const compartir = e.estado === "listo_compartir"
+      ? ` <button class="sec compartirRed" data-red="${r.red}">Compartir</button><button class="ok compartido" data-red="${r.red}" data-cola="${esc(e.cola_id)}">Ya lo compartí</button>` : "";
+    const reintentar = ["fallido", "esperando_confirmacion"].includes(e.estado)
+      ? ` <button class="sec reintentarRed" data-red="${r.red}" data-cola="${esc(e.cola_id)}">Reintentar</button>` : "";
+    return `<tr><td><label style="text-transform:none;letter-spacing:0"><input type="checkbox" class="redSi" value="${r.red}" ${elegidas.includes(r.red) ? "checked" : ""}> ${esc(RED_NOMBRE[r.red] || r.red)}</label></td>
+      <td>${r.rutas.length > 1 ? `<select class="ruta" data-red="${r.red}">${r.rutas.map(x => `<option value="${x}" ${x === ruta ? "selected" : ""}>${esc(RUTA_NOMBRE[x] || x)}</option>`).join("")}</select>`
+        : esc(RUTA_NOMBRE[ruta] || ruta)}</td><td class="aviso">${estado}${compartir}${reintentar}</td></tr>`;
+  }).join("");
+  const cuando = (p.publicar_en || "").slice(0, 16);
+  return `<div style="margin-top:12px;border-top:2px solid var(--ink);padding-top:8px">
+    <b>Redes y ruta</b> <span class="aviso">(WhatsApp grupo: el bot solo envía tras aprobar; canal y estado: botón Compartir)</span>
+    <table style="width:100%;margin-top:6px;border-collapse:collapse">${filas}</table>
+    <div class="fila" style="margin-top:8px"><label>Publicar el</label><input type="datetime-local" class="publicarEn" value="${esc(cuando)}">
+      <button class="ok aprobar" ${p.bloqueo ? "disabled title='" + esc(p.bloqueo) + "'" : ""}>${APROBADA(p) ? "Volver a programar" : "Aprobar y programar"}</button>
+      <button class="sec aprobarEnsayo" title="Agenda un ensayo en la cola: nada se publica">Ensayo de la cola</button></div>
+  </div>`;
+}
+
+function leerEdicion(sec) {
+  const q = c => sec.querySelector(c), cambios = {};
+  if (!q(".plantilla")) return cambios;
+  cambios.plantilla = q(".plantilla").value; cambios.receta = q(".receta").value; cambios.invertir = q(".invertir").checked;
+  if (q(".historiaPl")) cambios.historia = q(".historiaPl").value;
+  cambios.titulo = q(".titular").value;
+  if (q(".titular2")) cambios.titulo2 = q(".titular2").value;
+  const p = DATOS.piezas.find(x => x.id === sec.dataset.id);
+  if ((p.edicion || {}).tipo_material === "audio") cambios.cita = q(".textoPieza").value; else cambios.texto_pieza = q(".textoPieza").value;
+  const fotos = [...sec.querySelectorAll(".fotoEd")];
+  if (fotos.length) {
+    cambios.fotos = fotos.filter(f => f.querySelector(".fotoSi").checked).map(f => f.dataset.ruta);
+    cambios.enfoques = Object.fromEntries(fotos.map(f => [f.dataset.ruta, f.querySelector(".enfoqueFoto").value]));
+  }
+  if (q(".segmentos")) {
+    cambios.modo_video = q(".modoVideo").value;
+    if (q(".portadaVideo")) cambios.portada = q(".portadaVideo").value;
+    cambios.segmentos = q(".segmentos").value.split("\n").filter(l => l.trim()).map(l => {
+      const [inicio, duracion, texto, encuadre] = l.split("|").map(x => x.trim());
+      return { inicio: Number(inicio), duracion: Number(duracion), texto, encuadre: isNaN(Number(encuadre)) ? encuadre : Number(encuadre) };
+    });
+    cambios.subtitulos = q(".subtitulos").value.split("\n").filter(l => l.trim()).map(l => {
+      const [t0, t1, ...t] = l.split("|"); return { t0: Number(t0), t1: Number(t1), texto: t.join("|").trim() };
+    });
+  }
+  return cambios;
 }
 
 document.getElementById("guardarCfg").addEventListener("click", async () => {
@@ -364,25 +515,63 @@ document.getElementById("guardarCfg").addEventListener("click", async () => {
 });
 
 document.getElementById("lista").addEventListener("click", async e => {
-  const b = e.target.closest("button"); if (!b) return;
-  const sec = b.closest(".pieza"); const id = sec.dataset.id;
+  const b = e.target.closest("button, a.volverVersion"); if (!b) return;
+  const sec = b.closest(".pieza"); if (!sec) return;
+  const id = sec.dataset.id, p = DATOS.piezas.find(x => x.id === id), has = c => b.classList.contains(c);
   try {
-    if (b.classList.contains("aprobar")) await api("/api/pieza", {id, estado: "aprobada"});
-    else if (b.classList.contains("rechazar")) await api("/api/pieza", {id, estado: "rechazada"});
-    else if (b.classList.contains("enviado")) await api("/api/pieza", {id, estado: "enviada_whatsapp"});
-    else if (b.classList.contains("guardarFecha")) await api("/api/pieza", {id, fecha: sec.querySelector(".fecha").value});
-    else if (b.classList.contains("borrar")) {
+    if (has("subir") || has("bajar")) {          // orden de fotos (solo en la página; se guarda con «Guardar cambios»)
+      const f = b.closest(".fotoEd"), otro = has("subir") ? f.previousElementSibling : f.nextElementSibling;
+      if (otro) has("subir") ? f.parentNode.insertBefore(f, otro) : f.parentNode.insertBefore(otro, f);
+      return;
+    }
+    if (has("volverVersion")) {
+      e.preventDefault();
+      if (!confirm(`¿Volver a la versión v${b.dataset.n}? (anula la aprobación)`)) return;
+      await api("/api/version", { id, n: Number(b.dataset.n) });
+    }
+    else if (has("aprobar") || has("aprobarEnsayo")) {
+      const redes = [...sec.querySelectorAll(".redSi:checked")].map(x => x.value);
+      const rutas = Object.fromEntries([...sec.querySelectorAll("select.ruta")].map(s => [s.dataset.red, s.value]));
+      const cuando = sec.querySelector(".publicarEn").value;
+      const ensayo = has("aprobarEnsayo");
+      if (!ensayo && !confirm(`¿Aprobar y programar en: ${redes.map(r => RED_NOMBRE[r] || r).join(", ")}?`)) return;
+      await api("/api/aprobar", { id, redes, rutas, publicar_en: cuando || null, ensayo });
+      aviso(ensayo ? "Ensayo en la cola: nada se publica" : "Aprobada: programada en la cola"); return cargar();
+    }
+    else if (has("marcarConsent")) {
+      const valor = sec.querySelector(".consentimiento").value;
+      if (!valor) return aviso("Elige qué se ve en la pieza (caras con permiso, solo manos o sin personas)");
+      if (valor !== "caras_ok" && (((p.analisis || {}).personas || {}).caras) && !confirm("La revisión vio caras. ¿Seguro?")) return;
+      await api("/api/consentimiento", { id, valor });
+    }
+    else if (has("guardarEdicion") || has("regenerar")) {
+      const cambios = leerEdicion(sec);
+      if (has("regenerar") && !p.edicion_pendiente && !Object.keys(cambios).length) await api("/api/regenerar", { id });
+      else await api("/api/editar", { id, cambios, regenerar: has("regenerar") });
+      if (has("regenerar")) { aviso("Volviendo a generar…"); setTimeout(cargar, 1500); return; }
+    }
+    else if (has("guardarTexto")) await api("/api/editar", { id, cambios: { texto: sec.querySelector(".texto").value } });
+    else if (has("guardarTextosRed")) await api("/api/editar", { id, cambios: { textos_por_red: Object.fromEntries(
+      [...sec.querySelectorAll(".textoRed")].map(t => [t.dataset.red, t.value])) } });
+    else if (has("compartido")) await api("/api/cola/accion", { cola_id: b.dataset.cola, que: "compartido", red: b.dataset.red });
+    else if (has("reintentarRed")) await api("/api/cola/accion", { cola_id: b.dataset.cola, que: "reintentar", red: b.dataset.red });
+    else if (has("rechazar")) await api("/api/pieza", {id, estado: "rechazada"});
+    else if (has("enviado")) await api("/api/pieza", {id, estado: "enviada_whatsapp"});
+    else if (has("guardarFecha")) await api("/api/pieza", {id, fecha: sec.querySelector(".fecha").value});
+    else if (has("borrar")) {
       if (!confirm("¿Borrar esta pieza de la cola? (los archivos quedan en salida\\rotacion\\_borradas)")) return;
       await api("/api/borrar", {id});
     }
-    else if (b.classList.contains("whatsapp")) {
+    else if (has("whatsapp") || has("compartirRed")) {
       // Pegar una imagen copiada en WhatsApp la vuelve STICKER. Por eso se comparte como ARCHIVO JPG (foto normal):
       // 1) menú Compartir de Windows (WhatsApp de escritorio) con imagen + texto; 2) si no hay, se descarga el JPG
       //    y se abre WhatsApp Web con el texto: 📎 → «Fotos y videos» → elegir el JPG descargado.
-      const texto = sec.querySelector(".texto").value, img = sec.querySelector("img");
+      // Estado de WhatsApp: la versión historia (9:16) si existe. Texto: el de esa red si se escribió uno.
+      const red = b.dataset.red || "", texto = (p.textos_por_red || {})[red] || sec.querySelector(".texto").value;
+      const img = new Image(); img.src = red === "whatsapp_estado" && p.historia ? p.historia : p.imagen;
       const archivo = await comoJpg(img, id);
       if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-        try { await navigator.share({ files: [archivo], text: texto }); aviso("Elige WhatsApp y el chat o grupo"); return; }
+        try { await navigator.share({ files: [archivo], text: texto }); aviso("Elige WhatsApp y el chat, canal o estado"); return; }
         catch (err) { if (err.name === "AbortError") return; }
       }
       const a = document.createElement("a"); a.href = URL.createObjectURL(archivo); a.download = archivo.name; a.click();
@@ -391,9 +580,10 @@ document.getElementById("lista").addEventListener("click", async e => {
       aviso(`Descargué ${archivo.name}: en WhatsApp usa 📎 → «Fotos y videos» y elígelo (no la pegues: se vuelve sticker)`);
       return;
     }
-    else if (b.classList.contains("wabot") || b.classList.contains("waensayo")) { abrirPublicar("whatsapp", id); return; }
-    else if (b.classList.contains("facebook") || b.classList.contains("fbensayo")) { abrirPublicar("facebook", id); return; }
-    else if (b.classList.contains("copiar")) { await navigator.clipboard.writeText(sec.querySelector(".texto").value); aviso("Texto copiado"); return; }
+    else if (has("wabot") || has("waensayo")) { abrirPublicar("whatsapp", id); return; }
+    else if (has("facebook") || has("fbensayo")) { abrirPublicar("facebook", id); return; }
+    else if (has("copiar")) { await navigator.clipboard.writeText(sec.querySelector(".texto").value); aviso("Texto copiado"); return; }
+    else return;
     aviso("Guardado"); cargar();
   } catch (err) { aviso("Error: " + err.message); }
 });

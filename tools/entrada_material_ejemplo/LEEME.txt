@@ -1,0 +1,32 @@
+ENTRADA DE MATERIAL · TAZÓN PARA DOS
+====================================
+
+Deja aquí el material de una actividad para que se convierta en una publicación.
+NADA se publica solo: todo queda "pendiente de aprobación" en Publicaciones (http://127.0.0.1:8790),
+donde puedes editarlo, volverlo a generar y aprobarlo.
+
+1. Crea una carpeta por publicación, por ejemplo:   2026-12-05_ludoteca
+2. Mete dentro:
+   - fotos (JPG, PNG, WEBP; HEIC si el PC lo puede leer), y/o
+   - un video (MP4, MOV), y/o
+   - un audio (MP3, M4A, WAV, OGG...).
+   Con 1 foto sale un post y una historia; con 2, una comparación; con 3 o más, un collage.
+   Un video corto sale como clip vertical; uno largo, como Reel con la marca. Un audio, como audiograma.
+3. (Opcional, recomendado) copia info.ejemplo.json dentro de la carpeta, renómbralo info.json y llénalo:
+   título, texto, fecha, redes, receta de color y CONSENTIMIENTO.
+4. Cuando termines de subir, crea un archivo vacío LISTO.txt (o espera 3 minutos sin tocar la carpeta).
+
+CONSENTIMIENTO (obligatorio para aprobar)
+   Este es un espacio seguro LGBTI+: no publicamos caras ni nombres sin permiso.
+   "caras_ok"     = todas las personas que se ven dieron permiso
+   "solo_manos"   = solo se ven manos
+   "sin_personas" = no sale nadie
+   Si no lo pones, o si la revisión automática ve caras que no cuadran, la pieza queda con el aviso
+   "falta confirmar consentimiento" hasta que lo marques en Publicaciones.
+
+RESULTADO
+   _PROCESADO.txt = se creó la pieza (con sus avisos).
+   _FALLO.txt     = algo falló; cambia algo en la carpeta o borra ese archivo para reintentar.
+   Las carpetas rol_AAAA-MM-DD_... son sesiones del podcast: van a la _entrada del podcast, no aquí.
+
+Las fotos originales se quedan en Drive: no se suben a ningún repositorio.

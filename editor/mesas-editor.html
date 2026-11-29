@@ -1,5 +1,11 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><title>Editor · mesas Tazón para Dos</title>
+<html lang="es"><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<title>Editor · mesas Tazón para Dos</title>
+<!-- Dibuja con las plantillas del kit (templates.js) y elige la plantilla con el registro brand/publicaciones.json:
+     una mesa → tipo «mesa» (familia clásica/boleto/afiche/ficha, formato post/historia/enlace);
+     varias mesas → tipo «mesas_semana» (mesas_rol_post/historia, 3 mesas por imagen). -->
 <style>
 *{box-sizing:border-box}
 body{margin:0;display:flex;height:100vh;font:600 14px Barlow,system-ui,sans-serif;background:#14101f;color:#F7F2E8}
@@ -11,262 +17,366 @@ body{margin:0;display:flex;height:100vh;font:600 14px Barlow,system-ui,sans-seri
 #panel .mesa{border:1px solid #3E3457;border-radius:10px;padding:10px;margin:10px 0}
 #panel button{margin-top:8px;padding:7px 12px;background:#55C4BF;color:#28203B;border:0;border-radius:6px;font:700 13px Barlow;cursor:pointer}
 #panel button.sec{background:#2B2340;color:#F7F2E8}
-#vista{flex:1;display:flex;flex-direction:column;align-items:center;padding:20px;overflow:auto}
-.pz{position:relative;flex:none;margin-bottom:10px}
+#panel .nota{font-size:12px;opacity:.8;margin:6px 0}
+#vista{flex:1;display:flex;flex-direction:column;align-items:center;padding:20px;overflow:auto;gap:18px}
+.pz{width:100%;max-width:720px}
+.pz svg{width:100%;height:auto;display:block;box-shadow:0 6px 24px #0008}
 .etq{font:700 14px Barlow;opacity:.7;margin-bottom:6px}
-.pieza{position:absolute;left:0;top:0;width:1080px;height:1350px;overflow:hidden;transform-origin:top left}
-.row{display:flex;gap:24px;align-items:center;padding:28px 0;margin-top:6px;border-top:3px solid currentColor}
-.n{font:800 100px 'Barlow Condensed';line-height:.8;min-width:100px}
-.row h3{font:800 50px 'Barlow Condensed';text-transform:uppercase;line-height:1;margin:0}
-.row p{font:600 22px Barlow;line-height:1.2;margin:0}
-.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.pill{border:3px solid;border-radius:999px;padding:8px 20px;font:700 22px Barlow;text-transform:uppercase}
-.up{text-transform:uppercase}
-</style><style>@font-face{font-family:'Barlow Condensed';font-weight:800;src:url('../tools/fonts/BarlowCondensed-ExtraBold.ttf')}@font-face{font-family:'Barlow';font-weight:600;src:url('../tools/fonts/Barlow-SemiBold.ttf')}@font-face{font-family:'Barlow';font-weight:700;src:url('../tools/fonts/Barlow-Bold.ttf')}</style></head><body>
+</style></head><body>
 <div id="panel">
+  <h2>Pieza</h2>
+  <p class="nota" id="decision"></p>
+  <label>Formato</label>
+  <select id="formato"><option value="post">Post 4:5 (1080×1350)</option><option value="historia">Historia 9:16 (1080×1920)</option><option value="enlace">Enlace 1.91:1 (1200×630, solo una mesa)</option></select>
+  <label>Estilo (solo una mesa)</label><select id="familia"></select>
+  <label>Combinación de color (solo una mesa)</label><select id="receta"></select>
+  <label><input type="checkbox" id="invertir" style="width:auto"> Invertir colores (solo una mesa)</label>
+  <label><input type="checkbox" id="resumen" style="width:auto"> Usar el resumen de mesas aunque sea una sola</label>
   <h2>Textos generales</h2>
-  <label>Invitación</label><input type="text" id="invita">
-  <label>Titular</label><input type="text" id="titulo">
-  <label>Subtítulo</label><input type="text" id="subtitulo">
+  <label>Invitación (resumen)</label><input type="text" id="invita">
+  <label>Titular (resumen)</label><input type="text" id="titulo">
+  <label>Subtítulo (resumen)</label><input type="text" id="subtitulo">
   <label>Fecha y horario general</label><textarea id="info"></textarea>
   <label>Lugar</label><input type="text" id="lugar">
-  <h2>Banda de logos (abajo)</h2>
-  <label>Mascota de Tazón</label>
-  <select id="logo"><option value="si">Mostrar</option><option value="no">Ocultar</option></select>
   <label>Contacto e inscripciones</label><input type="text" id="contacto">
-  <h2>QR general (abajo)</h2>
+  <h2>QR general (resumen)</h2>
   <label><input type="checkbox" id="qrOn" style="width:auto"> Mostrar QR general</label>
   <label>URL del QR general</label><input type="text" id="qrUrl" placeholder="https://...">
   <label>Texto bajo el QR</label><input type="text" id="qrTexto">
-  <h2>Fondo</h2>
-  <label>Modo</label>
-  <select id="modo"><option value="oscuro">Oscuro (foto + logos inversos)</option><option value="claro">Claro (crema)</option></select>
-  <label>Foto de fondo (opcional)</label><input type="file" id="foto" accept="image/*">
-  <label>Opacidad de la foto</label><input type="range" id="opacidad" min="0" max="1" step="0.05" value="0.3" style="width:100%">
+  <h2>Foto (opcional)</h2>
+  <input type="file" id="foto" accept="image/*"> <button class="sec" id="quitarFoto">Quitar foto</button>
   <h2>Mesas</h2>
   <div id="mesas"></div>
   <button id="addMesa">+ Agregar mesa</button>
   <h2>Importar campañas</h2>
-  <p style="font-size:12px;opacity:.8">Excel (.xlsx) o CSV con una fila por mesa. Columnas: nombre, tipo, inicio, horario, players, descripcion, nivel, master, color, url. Color: sol, coral, musgo, turquesa o crema.</p>
+  <p class="nota">Excel (.xlsx) o CSV con una fila por mesa. Columnas: nombre, tipo, inicio, horario, players, descripcion, nivel, master, color, url. Color: sol, coral, musgo, turquesa o crema.</p>
   <input type="file" id="importar" accept=".xlsx,.xls,.csv" style="width:100%">
   <button class="sec" id="plantilla">Descargar plantilla (.xlsx)</button>
   <h2>Exportar</h2>
   <button id="exportar">Copiar configuración (JSON)</button>
-  <button id="png">Descargar PNG (1080×1350 por imagen)</button>
+  <button id="png">Descargar PNG</button>
   <button id="aprobar" style="display:none">Enviar a aprobación (Publicaciones)</button>
-  <p id="aprobarMsg" style="font-size:12px;opacity:.85;display:none"></p>
-  <p style="font-size:12px;opacity:.7">Para guardar la imagen: captura la vista previa o usa Ctrl+P.</p>
+  <p id="aprobarMsg" class="nota" style="display:none"></p>
+  <p class="nota" id="estado"></p>
 </div>
 <div id="vista"></div>
 
+<script src="brand-data.js"></script>
+<script src="primitives.js"></script>
+<script src="templates.js"></script>
 <script>
-const LOGO = '../assets/logo/';
-const TT = '../assets/logo/tagtabu-logotipo.png';
-const COLORES = {'#FFE600':'Sol','#E07D84':'Coral','#7FA68C':'Musgo','#55C4BF':'Turquesa','#F8CB67':'Sol claro','#F7F2E8':'Crema'};
+(async function () {
+const D = window.TPDDraw, TEMPLATES = window.TPDTemplates;
+const $ = (id) => document.getElementById(id);
+const esc = D.esc;
+
+// ---------------------------------------------------------------- registro (brand/publicaciones.json)
+// Copia mínima por si el registro no se puede leer (p. ej. abierto con doble clic): mismas plantillas.
+let REG = { tipos: {
+  mesa: { familias: { clasica: { post: "partida_post", historia: "partida_historia" } }, enlace: "partida_enlace" },
+  mesas_semana: { post: "mesas_rol_post", historia: "mesas_rol_historia" } } };
+try { REG = await (await fetch("../brand/publicaciones.json", { cache: "no-store" })).json(); }
+catch (e) { console.warn("No pude leer brand/publicaciones.json; uso la copia mínima", e); }
+function plantillaDe(tipo, formato, familia) {
+  const t = REG.tipos[tipo] || {};
+  if (t.familias && (formato === "post" || formato === "historia")) {
+    const fams = t.familias, f = fams[familia] ? familia : Object.keys(fams)[0];
+    return fams[f][formato];
+  }
+  return t[formato] || null;
+}
+
+// ---------------------------------------------------------------- fuentes (como editor/app.js)
+const FONT_FILES = [["Barlow Condensed", 800, "normal", "BarlowCondensed-ExtraBold.ttf"], ["Barlow", 500, "normal", "Barlow-Medium.ttf"],
+  ["Barlow", 600, "normal", "Barlow-SemiBold.ttf"], ["Barlow", 700, "normal", "Barlow-Bold.ttf"], ["Barlow", 600, "italic", "Barlow-SemiBoldItalic.ttf"]];
+let fontCSS = "";
+const toB64 = (buf) => { let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+async function loadFonts() {
+  const css = [];
+  await Promise.all(FONT_FILES.map(async ([family, weight, style, file]) => {
+    try {
+      const buf = await (await fetch("../tools/fonts/" + file)).arrayBuffer();
+      const face = new FontFace(family, buf, { weight: String(weight), style });
+      await face.load(); document.fonts.add(face);
+      css.push(`@font-face{font-family:'${family}';font-weight:${weight};font-style:${style};src:url(data:font/ttf;base64,${toB64(buf)}) format('truetype')}`);
+    } catch (e) { console.warn("No se pudo cargar", file, e); }
+  }));
+  fontCSS = css.join("\n");
+  return css.length === FONT_FILES.length;
+}
+
+// ---------------------------------------------------------------- estado
+const COLORES = {"#FFE600":"Sol","#E07D84":"Coral","#7FA68C":"Musgo","#55C4BF":"Turquesa","#F8CB67":"Sol claro","#F7F2E8":"Crema"};
 const S = {
-  invita:'Tazón para Dos te invita', titulo:'Sábado', subtitulo:'Mesas de rol en Tag Tabú',
-  info:'Sábado 14 de noviembre · 11:00 a. m. – 9:00 p. m.',
-  lugar:'Centro Cultural Tag Tabú · Transversal 76 B No. 81 F – 08, Engativá',
-  contacto:'310 7722348 · 3176963104', qrOn:false, qrUrl:'', qrTexto:'Reserva tu cupo',
-  logo:'si', modo:'oscuro', foto:'', opacidad:0.3,
+  invita:"Tazón para Dos te invita", titulo:"Sábado", subtitulo:"Mesas de rol en Tag Tabú",
+  info:"Sábado 14 de noviembre · 11:00 a. m. – 9:00 p. m.",
+  lugar:"Centro Cultural Tag Tabú · Transversal 76 B No. 81 F – 08, Engativá",
+  contacto:"310 7722348 · 3176963104", qrOn:false, qrUrl:"", qrTexto:"Reserva tu cupo", foto:"",
+  formato:"post", familia:"", receta:"general", invertir:false, resumen:false,
   mesas:[
-    {num:'01', nombre:'Dungeons & Dragons', tipo:'Campaña', hora:'', buscamos:'', desc:'Una campaña de fantasía clásica: exploración, combate y decisiones que cambian la historia.', nivel:'NIVEL 3', master:'[MÁSTER]', color:'#FFE600', qr:'', url:'', grupo:true},
-    {num:'02', nombre:'Vampiro: La Mascarada', tipo:'Campaña', hora:'', buscamos:'', desc:'Intriga y política en una ciudad que vive de noche. Cada decisión tiene un precio.', nivel:'GENERACIÓN 13', master:'[MÁSTER]', color:'#E07D84', qr:'', grupo:true},
-    {num:'03', nombre:'Hombre Lobo', tipo:'One Shot', hora:'', buscamos:'', desc:'Un pueblo que vive con miedo a la luna. Sospecha, traición y una noche muy larga.', nivel:'RANGO 1', master:'[MÁSTER]', color:'#7FA68C', qr:'', grupo:true},
+    {num:"01", nombre:"Dungeons & Dragons", tipo:"Campaña", hora:"", buscamos:"", desc:"Una campaña de fantasía clásica: exploración, combate y decisiones que cambian la historia.", nivel:"NIVEL 3", master:"[MÁSTER]", color:"#FFE600", url:"", grupo:true},
+    {num:"02", nombre:"Vampiro: La Mascarada", tipo:"Campaña", hora:"", buscamos:"", desc:"Intriga y política en una ciudad que vive de noche. Cada decisión tiene un precio.", nivel:"GENERACIÓN 13", master:"[MÁSTER]", color:"#E07D84", url:"", grupo:true},
+    {num:"03", nombre:"Hombre Lobo", tipo:"One Shot", hora:"", buscamos:"", desc:"Un pueblo que vive con miedo a la luna. Sospecha, traición y una noche muy larga.", nivel:"RANGO 1", master:"[MÁSTER]", color:"#7FA68C", url:"", grupo:true},
   ]
 };
-function qrDataUrl(text){
-  try { const q = qrcode(0, 'M'); q.addData(String(text)); q.make(); return q.createDataURL(4, 2); }
-  catch(e){ return ''; }
+function qrDataUrl(text) {
+  try { const q = qrcode(0, "M"); q.addData(String(text)); q.make(); return q.createDataURL(8, 2); } catch (e) { return ""; }
 }
-const esc = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const MESAS_POR_IMAGEN = 3;
 
-function paginas(){ const out=[]; for(let i=0;i<S.mesas.length;i+=MESAS_POR_IMAGEN) out.push(S.mesas.slice(i,i+MESAS_POR_IMAGEN)); return out.length?out:[[]]; }
+// ---------------------------------------------------------------- de mesas a valores de plantilla
+const tipoPieza = () => (S.mesas.length === 1 && !S.resumen ? "mesa" : "mesas_semana");
+function formatoPieza(tipo) {
+  // El resumen de varias mesas no tiene formato enlace en el registro: cae a post
+  return plantillaDe(tipo, S.formato, S.familia) ? S.formato : "post";
+}
+const MESES = ["ENE","FEB","MAR","ABR","MAY","JUN","JUL","AGO","SEP","OCT","NOV","DIC"];
+const MESES_LARGOS = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+// Día y mes para la hoja de calendario: de m.fecha (AAAA-MM-DD, viene de Mesas) o del texto «… 14 de noviembre …»
+function diaMes(m, fechaTxt) {
+  const iso = String(m.fecha || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return [String(+iso[3]), MESES[+iso[2] - 1]];
+  const t = String(fechaTxt || "").toLowerCase().match(/(\d{1,2})\s+de\s+([a-záéíóú]+)/);
+  if (t) { const i = MESES_LARGOS.indexOf(t[2]); if (i >= 0) return [t[1], MESES[i]]; }
+  return ["", ""];
+}
+const capital = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
+function valoresMesa(m, plantilla) {
+  const [fechaTxt, ...resto] = String(S.info || "").split(" · ");
+  const [lugar, ...dir] = String(S.lugar || "").split(" · ");
+  const [dia, mes] = diaMes(m, fechaTxt);
+  const hora = m.hora || (m.inicio ? "Inicia " + m.inicio : resto.join(" · "));
+  const master = String(m.master || "").trim();
+  return {
+    foto: S.foto, receta: S.receta, invertir: S.invertir,
+    juego: String(m.sistema || m.tipo || "").toUpperCase(), titulo: m.nombre, lema: m.lema || "",
+    dia, mes, fecha: capital(fechaTxt === "sin fecha" ? "" : fechaTxt), hora,
+    lugar, direccion: dir.join(" · ") || lugar,
+    nivel: String(m.nivel || "").toUpperCase(),
+    cupos: String(m.buscamos || "").trim() ? `${m.buscamos} CUPOS` : String(m.cupos || "").trim() ? `${m.cupos} CUPOS` : "",
+    narra: master && master !== "[MÁSTER]" ? `NARRA ${master.toUpperCase()}` : "",
+    sello: "", cta: S.contacto ? `INSCRIPCIONES: ${S.contacto}` : "ESCRÍBENOS PARA RESERVAR",
+    tipo: "rol", ...(plantilla === "partida_enlace" ? { enlace: m.url || "" } : {}),
+  };
+}
+function valoresResumen(mesasP, ultima) {
+  const v = { foto: S.foto, fondo: S.foto ? "completo" : "marco", invita: S.invita, titulo: S.titulo, subtitulo: S.subtitulo,
+    info: S.info, lugar: S.lugar, contacto: S.contacto, qrOn: S.qrOn && ultima, qrUrl: S.qrUrl, qrTexto: S.qrTexto,
+    qrImg: S.qrOn && ultima && S.qrUrl ? qrDataUrl(S.qrUrl) : "" };
+  for (let i = 1; i <= 3; i++) {
+    const m = mesasP[i - 1] || { nombre: "" };
+    Object.assign(v, { ["n" + i]: m.nombre || "", ["t" + i]: m.tipo || "", ["i" + i]: m.inicio || "", ["h" + i]: m.hora || "",
+      ["b" + i]: m.buscamos || "", ["d" + i]: m.desc || "", ["p" + i]: m.nivel || "", ["m" + i]: m.master || "",
+      ["c" + i]: m.color || "#FFE600", ["url" + i]: m.url || "", ["qr" + i]: m.grupo && m.url ? qrDataUrl(m.url) : "" });
+  }
+  return v;
+}
+// Lista de piezas: { t (plantilla), values, titulo }
+function piezas() {
+  const tipo = tipoPieza(), formato = formatoPieza(tipo), id = plantillaDe(tipo, formato, S.familia);
+  const t = TEMPLATES.find((x) => x.id === id);
+  if (!t) return { tipo, formato, lista: [], error: `La plantilla «${id}» no existe en templates.js` };
+  const base = Object.fromEntries(t.fields.map((f) => [f.key, f.default]));
+  if (tipo === "mesa") return { tipo, formato, lista: [{ t, values: { ...base, ...valoresMesa(S.mesas[0], id) }, titulo: S.mesas[0].nombre }] };
+  const pags = [];
+  for (let i = 0; i < S.mesas.length; i += 3) pags.push(S.mesas.slice(i, i + 3));
+  return { tipo, formato, lista: pags.map((p, i) => ({ t, values: { ...base, ...valoresResumen(p, i === pags.length - 1) },
+    titulo: `${S.subtitulo}${pags.length > 1 ? ` (${i + 1} de ${pags.length})` : ""}` })) };
+}
 
-function pieza(mesasP, idx, total){
-  const oscuro = S.modo==='oscuro';
-  const txt = oscuro ? '#F7F2E8' : '#28203B';
-  const bg = oscuro ? '#1C1629' : '#F7F2E8';
-  const acc = oscuro ? '#FFE600' : '#28203B';
-  const foto = S.foto ? `<div style="position:absolute;inset:0;background:url('${S.foto}') center/cover;opacity:${S.opacidad}"></div>` : '';
-  const filas = mesasP.map(m => {
-    const meta = [m.tipo, m.hora || (m.inicio ? 'Inicia ' + m.inicio : '')].filter(Boolean).map(esc).join(' · ');
-    const pills = [m.nivel, m.buscamos ? `Buscamos ${m.buscamos} players` : ''].filter(Boolean)
-      .map(x=>`<span class="pill" style="border-color:${m.color};color:${txt}">${esc(x)}</span>`).join('')
-      + `<span class="pill" style="border-color:${m.color};color:${txt}">Máster: ${esc(m.master)}</span>`;
-    const qr = m.grupo ? (m.url ? `<div style="text-align:center;color:${txt}"><img src="${qrDataUrl(m.url)}" style="width:118px;height:118px;background:#fff;padding:5px"></div>` : `<div style="width:118px;height:118px;border:3px dashed ${m.color};color:${txt};display:flex;align-items:center;justify-content:center;text-align:center;font:700 16px Barlow;text-transform:uppercase">Escribe URL</div>`) : '';
-    return `<div class="row" style="color:${m.color}"><div class="n">${esc(m.num||'')}</div><div style="flex:1"><h3>${esc(m.nombre)}${meta?` <span style="font:700 24px Barlow;letter-spacing:1px;display:inline-block;vertical-align:baseline;margin-left:12px;color:${txt};line-height:1">${meta}</span>`:''}</h3><p style="color:${txt}">${esc(m.desc)}</p><div class="pills">${pills}</div></div>${qr}</div>`;
-  }).join('');
-  const info = [S.info, S.lugar].filter(Boolean).map(l=>`<div>${esc(l)}</div>`).join('');
-  const bandaLogo = S.logo==='si' ? `<img src="${LOGO}mascota.svg" style="height:86px">` : '';
-  const banda = `<div style="position:absolute;left:0;right:0;bottom:0;height:140px;background:#FFFDF8;border-top:4px solid #28203B;display:flex;align-items:center;justify-content:space-between;padding:0 50px;color:#28203B">
-      <div style="display:flex;align-items:center;gap:12px"><span class="up" style="font:700 15px Barlow;letter-spacing:2px;text-decoration:underline">Organizan:</span>${bandaLogo}<span style="font:700 18px Barlow">Tazón para Dos</span></div>
-      <div style="width:3px;height:96px;background:#55C4BF"></div>
-      <div style="display:flex;align-items:center;gap:10px"><img src="${TT}" style="height:86px"></div>
-      <div style="width:3px;height:96px;background:#55C4BF"></div>
-      <div><div class="up" style="font:700 15px Barlow;letter-spacing:2px;text-decoration:underline">Info e inscripciones:</div><div style="font:600 24px Barlow;margin-top:4px">${esc(S.contacto)}</div></div></div>`;
-  return `<div class="pz"><div class="etq">Imagen ${idx+1} de ${total}</div><div class="pieza" style="transform:none"><div style="position:absolute;inset:0;background:${bg}"></div>${foto}
-    <div style="position:absolute;left:70px;top:58px;font:700 26px Barlow;text-transform:uppercase;letter-spacing:3px;color:${txt}">${esc(S.invita)}</div>
-    <div style="position:absolute;left:70px;right:70px;top:110px;display:flex;flex-direction:column;gap:12px;color:${txt}">
-      <div class="up" style="font:800 150px 'Barlow Condensed';line-height:.85;color:${acc}">${esc(S.titulo)}</div>
-      <div class="up" style="font:800 52px 'Barlow Condensed';line-height:.95">${esc(S.subtitulo)}</div></div>
-    <div style="position:absolute;left:70px;right:70px;top:360px;display:flex;flex-direction:column;color:${txt}">${filas}</div>
-    <div style="position:absolute;left:70px;right:70px;top:1140px;font:700 24px Barlow;text-transform:uppercase;line-height:1.35;color:${txt}">${info}</div>
-    ${S.qrOn && S.qrUrl && idx===total-1 ? `<div style="position:absolute;right:70px;top:1046px;width:124px;text-align:center;color:${txt}"><img src="${qrDataUrl(S.qrUrl)}" style="width:124px;height:124px;background:#fff;padding:5px"><div style="font:700 15px Barlow;text-transform:uppercase;margin-top:2px;white-space:nowrap">${esc(S.qrTexto)}</div></div>` : ''}
-    ${banda}${idx+1<total?'':''}</div></div>`;
+// ---------------------------------------------------------------- SVG y PNG
+const outSize = (t) => t.out || { w: t.w, h: t.h };
+const svgDe = (t, v, fonts = "") => { const o = outSize(t);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t.w} ${t.h}" width="${o.w}" height="${o.h}">${D.defs(fonts)}${t.render(v)}</svg>`; };
+// Un SVG dentro de <img> no carga archivos externos: los logos (../assets/…) se incrustan como data URL
+const cacheAssets = {};
+async function incrustar(svg) {
+  const rutas = [...new Set([...svg.matchAll(/href="(\.\.\/assets\/[^"]+)"/g)].map((m) => m[1]))];
+  for (const r of rutas) {
+    if (!cacheAssets[r]) {
+      const blob = await (await fetch(r)).blob();
+      cacheAssets[r] = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
+    }
+    svg = svg.split(`href="${r}"`).join(`href="${cacheAssets[r]}"`);
+  }
+  return svg;
 }
-function dibujar(){
-  const ps = paginas();
-  document.getElementById('vista').innerHTML = ps.map((m,i)=>pieza(m,i,ps.length)).join('');
-  fit();
+async function pngDataUrl(t, v) {
+  const o = outSize(t);
+  const svg = await incrustar(svgDe(t, v, fontCSS));
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    await new Promise((r) => setTimeout(r, 120));      // margen para que el SVG aplique las fuentes incrustadas
+    const c = document.createElement("canvas"); c.width = o.w; c.height = o.h;
+    c.getContext("2d").drawImage(img, 0, 0, o.w, o.h);
+    return c.toDataURL("image/png");
+  } finally { URL.revokeObjectURL(url); }
 }
-function fit(){
-  const v = document.getElementById('vista');
-  const k = Math.min(1, (v.clientWidth-60)/1080);
-  document.querySelectorAll('.pz').forEach(z=>{ const pz=z.querySelector('.pieza'); pz.style.transform=`scale(${k})`; z.style.width=`${1080*k}px`; z.style.height=`${1350*k+30}px`; });
+
+function dibujar() {
+  const P = piezas();
+  const fam = REG.tipos.mesa && REG.tipos.mesa.familias ? (S.familia || Object.keys(REG.tipos.mesa.familias)[0]) : "";
+  $("decision").textContent = P.tipo === "mesa"
+    ? `Una mesa → tipo «mesa», estilo «${fam}», formato ${P.formato}: ${P.lista[0] ? P.lista[0].t.id : "?"}.`
+    : `${S.mesas.length} mesa(s) → tipo «mesas_semana», formato ${P.formato}: ${P.lista[0] ? P.lista[0].t.id : "?"} (3 mesas por imagen).` +
+      (S.formato !== P.formato ? " El resumen no tiene formato enlace: sale en post." : "");
+  if (P.error) { $("vista").innerHTML = `<p>${esc(P.error)}</p>`; return; }
+  $("vista").innerHTML = P.lista.map((p, i) => { const o = outSize(p.t);
+    return `<div class="pz"><div class="etq">Imagen ${i + 1} de ${P.lista.length} · ${esc(p.t.id)} · ${o.w}×${o.h}</div>${svgDe(p.t, p.values)}</div>`; }).join("");
 }
-window.addEventListener('resize', fit);
-async function descargarPng(){
-  const piezas = [...document.querySelectorAll('.pz')];
-  for (let i=0; i<piezas.length; i++){
-    const pieza = piezas[i].querySelector('.pieza');
-    const prev = pieza.style.transform;
-    pieza.style.transform = 'none';
+
+async function descargarPng() {
+  const P = piezas();
+  for (let i = 0; i < P.lista.length; i++) {
     try {
-      const url = await htmlToImage.toPng(pieza, { width:1080, height:1350, pixelRatio:1, cacheBust:true });
-      const a = document.createElement('a'); a.href = url; a.download = `mesas_${i+1}_de_${piezas.length}.png`; a.click();
-    } catch(e){ alert('No se pudo exportar: '+e); }
-    pieza.style.transform = prev;
+      const a = document.createElement("a"); a.href = await pngDataUrl(P.lista[i].t, P.lista[i].values);
+      a.download = `mesas_${P.lista[i].t.id}_${i + 1}_de_${P.lista.length}.png`; a.click();
+    } catch (e) { alert("No se pudo exportar: " + e); }
   }
 }
 
-// Enviar a la cola de Publicaciones (http://127.0.0.1:8790) como «pendiente de aprobación».
+// ---------------------------------------------------------------- envío a Publicaciones (:8790)
 // Solo existe cuando el editor se abre desde este PC (no en GitHub Pages).
-const LOCAL = ['127.0.0.1','localhost'].includes(location.hostname);
-function textoPublicacion(){
-  const l = [`${S.invita} 🎲`, `${S.titulo} · ${S.subtitulo}`.toUpperCase(), ''];
-  S.mesas.forEach(m => {
-    l.push(`▸ ${m.nombre}${m.tipo ? ' (' + m.tipo + ')' : ''}${m.hora ? ' · ' + m.hora : ''}`);
+const LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
+function textoPublicacion() {
+  const l = [`${S.invita} 🎲`, `${S.titulo} · ${S.subtitulo}`.toUpperCase(), ""];
+  S.mesas.forEach((m) => {
+    l.push(`▸ ${m.nombre}${m.sistema ? " · " + m.sistema : ""}${m.tipo ? " (" + m.tipo + ")" : ""}${m.hora ? " · " + m.hora : ""}`);
+    if (m.lema) l.push(`  «${m.lema}»`);
     if (m.desc) l.push(`  ${m.desc}`);
-    const extra = [m.nivel, m.buscamos ? `Buscamos ${m.buscamos} players` : '', m.master && m.master !== '[MÁSTER]' ? `Máster: ${m.master}` : ''].filter(Boolean);
-    if (extra.length) l.push(`  ${extra.join(' · ')}`);
+    const extra = [m.nivel, m.buscamos ? `Buscamos ${m.buscamos} players` : "", m.master && m.master !== "[MÁSTER]" ? `Máster: ${m.master}` : ""].filter(Boolean);
+    if (extra.length) l.push(`  ${extra.join(" · ")}`);
   });
-  l.push('', `📅 ${S.info}`, `📍 ${S.lugar}`, `📲 Info e inscripciones: ${S.contacto}`, '', '@tazonparados');
-  return l.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
+  l.push("", `📅 ${S.info}`, `📍 ${S.lugar}`, `📲 Info e inscripciones: ${S.contacto}`, "", "@tazonparados");
+  return l.filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
 }
-async function enviarAprobacion(){
-  const b = document.getElementById('aprobar'), msg = document.getElementById('aprobarMsg');
-  const piezas = [...document.querySelectorAll('.pz')];
-  b.disabled = true; msg.style.display = 'block'; msg.textContent = 'Generando y enviando…';
+async function enviarAprobacion() {
+  const b = $("aprobar"), msg = $("aprobarMsg");
+  const P = piezas();
+  b.disabled = true; msg.style.display = "block"; msg.textContent = "Generando y enviando…";
   const ids = [];
   try {
-    for (let i = 0; i < piezas.length; i++){
-      const pieza = piezas[i].querySelector('.pieza'), prev = pieza.style.transform;
-      pieza.style.transform = 'none';
-      let png;
-      try { png = await htmlToImage.toPng(pieza, { width:1080, height:1350, pixelRatio:1, cacheBust:true }); }
-      finally { pieza.style.transform = prev; }
-      const r = await fetch('http://127.0.0.1:8790/api/nueva_pieza', { method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ png, texto: textoPublicacion(), tipo:'mesas', origen:'editor de mesas',
-          titulo: `${S.subtitulo}${piezas.length > 1 ? ` (${i+1} de ${piezas.length})` : ''}` }) });
+    for (const p of P.lista) {
+      const png = await pngDataUrl(p.t, p.values);
+      // Contrato de /api/nueva_pieza: png, texto, tipo, origen, titulo (+ formato y plantilla del registro)
+      const r = await fetch("http://127.0.0.1:8790/api/nueva_pieza", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ png, texto: textoPublicacion(), tipo: P.tipo, formato: P.formato, plantilla: p.t.id,
+          origen: "editor de mesas", titulo: p.titulo }) });
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.error || r.status);
       ids.push(j.id);
     }
     msg.innerHTML = `✓ ${ids.length} imagen(es) en la cola como <b>pendiente de aprobación</b>. Revísalas en Publicaciones (:8790).`;
-  } catch(e){
-    msg.textContent = '✗ No se pudo enviar: ' + (e.message || e) + '. ¿Está encendido Publicaciones (:8790)?';
+  } catch (e) {
+    msg.textContent = "✗ No se pudo enviar: " + (e.message || e) + ". ¿Está encendido Publicaciones (:8790)?";
   }
   b.disabled = false;
 }
 
-const GENERALES = ['invita','titulo','subtitulo','info','lugar','contacto','logo','modo'];
-function leerGenerales(){
-  for (const id of GENERALES) S[id] = document.getElementById(id).value;
-  S.opacidad = parseFloat(document.getElementById('opacidad').value);
-  S.qrOn = document.getElementById('qrOn').checked;
+// ---------------------------------------------------------------- formulario
+const GENERALES = ["invita", "titulo", "subtitulo", "info", "lugar", "contacto", "qrUrl", "qrTexto", "formato", "familia", "receta"];
+const CHECKS = ["qrOn", "invertir", "resumen"];
+function leerGenerales() {
+  for (const id of GENERALES) S[id] = $(id).value;
+  for (const id of CHECKS) S[id] = $(id).checked;
 }
-function enlazar(){
-  for (const id of [...GENERALES,'opacidad','qrUrl','qrTexto']) document.getElementById(id).addEventListener('input', ()=>{ leerGenerales(); dibujar(); });
-  document.getElementById('qrOn').addEventListener('change', ()=>{ leerGenerales(); dibujar(); });
-  document.getElementById('foto').addEventListener('change', e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ S.foto=r.result; dibujar(); }; r.readAsDataURL(f); });
-  document.getElementById('addMesa').addEventListener('click', ()=>{ const n=S.mesas.length+1; S.mesas.push({num:String(n).padStart(2,'0'), nombre:'Nueva mesa', tipo:'Campaña', hora:'', buscamos:'', desc:'Descripción de la mesa.', nivel:'NIVEL', master:'[MÁSTER]', color:'#55C4BF', qr:'', grupo:true}); pintarMesas(); dibujar(); });
-  document.getElementById('png').addEventListener('click', descargarPng);
-  if (LOCAL) { const b = document.getElementById('aprobar'); b.style.display = ''; b.addEventListener('click', enviarAprobacion); }
-  document.getElementById('exportar').addEventListener('click', ()=>{ const c = JSON.stringify({...S, foto: S.foto?'[imagen]':''}, null, 2); navigator.clipboard?.writeText(c); alert('Configuración copiada.'); });
+async function leerFoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.88);
+  } finally { URL.revokeObjectURL(url); }
 }
-const COLOR_NOMBRE = {sol:'#FFE600', coral:'#E07D84', musgo:'#7FA68C', turquesa:'#55C4BF', crema:'#F7F2E8'};
-const COLUMNAS = ['nombre','tipo','inicio','horario','players','descripcion','nivel','master','color','url'];
-function filaAMesa(f, i){
-  const g = k => String(f[k] ?? '').trim();
-  const colorTxt = g('color').toLowerCase();
-  const color = COLOR_NOMBRE[colorTxt] || (colorTxt.startsWith('#') ? colorTxt : '#FFE600');
-  return { num: String(i+1).padStart(2,'0'), nombre: g('nombre'), tipo: g('tipo') || 'Campaña', inicio: g('inicio'),
-           hora: g('horario'), buscamos: g('players'), desc: g('descripcion'), nivel: g('nivel'),
-           master: g('master') || '[MÁSTER]', color, qr: '', url: g('url'), grupo: true };
+function enlazar() {
+  for (const id of GENERALES) { $(id).addEventListener("input", () => { leerGenerales(); dibujar(); }); $(id).addEventListener("change", () => { leerGenerales(); dibujar(); }); }
+  for (const id of CHECKS) $(id).addEventListener("change", () => { leerGenerales(); dibujar(); });
+  $("foto").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; S.foto = await leerFoto(f); dibujar(); });
+  $("quitarFoto").addEventListener("click", () => { S.foto = ""; $("foto").value = ""; dibujar(); });
+  $("addMesa").addEventListener("click", () => { const n = S.mesas.length + 1; S.mesas.push({ num: String(n).padStart(2, "0"), nombre: "Nueva mesa", tipo: "Campaña", hora: "", buscamos: "", desc: "Descripción de la mesa.", nivel: "NIVEL", master: "[MÁSTER]", color: "#55C4BF", url: "", grupo: true }); pintarMesas(); dibujar(); });
+  $("png").addEventListener("click", descargarPng);
+  if (LOCAL) { const b = $("aprobar"); b.style.display = ""; b.addEventListener("click", enviarAprobacion); }
+  $("exportar").addEventListener("click", () => { const c = JSON.stringify({ ...S, foto: S.foto ? "[imagen]" : "" }, null, 2); navigator.clipboard?.writeText(c); alert("Configuración copiada."); });
 }
-document.getElementById('importar').addEventListener('change', async e => {
+const COLOR_NOMBRE = { sol: "#FFE600", coral: "#E07D84", musgo: "#7FA68C", turquesa: "#55C4BF", crema: "#F7F2E8" };
+const COLUMNAS = ["nombre", "tipo", "inicio", "horario", "players", "descripcion", "nivel", "master", "color", "url"];
+function filaAMesa(f, i) {
+  const g = (k) => String(f[k] ?? "").trim();
+  const colorTxt = g("color").toLowerCase();
+  const color = COLOR_NOMBRE[colorTxt] || (colorTxt.startsWith("#") ? colorTxt : "#FFE600");
+  return { num: String(i + 1).padStart(2, "0"), nombre: g("nombre"), tipo: g("tipo") || "Campaña", inicio: g("inicio"),
+           hora: g("horario"), buscamos: g("players"), desc: g("descripcion"), nivel: g("nivel"),
+           master: g("master") || "[MÁSTER]", color, url: g("url"), grupo: true };
+}
+$("importar").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-    const hoja = wb.Sheets[wb.SheetNames[0]];
-    const filas = XLSX.utils.sheet_to_json(hoja, { defval: '', raw: false,
-      header: COLUMNAS, range: 1 });            // fila 1 = encabezados
-    const mesas = filas.filter(r => String(r.nombre || '').trim()).map(filaAMesa);
+    const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+    const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false, header: COLUMNAS, range: 1 });   // fila 1 = encabezados
+    const mesas = filas.filter((r) => String(r.nombre || "").trim()).map(filaAMesa);
     if (!mesas.length) { alert('No encontré mesas. Revisa que la columna "nombre" tenga datos.'); return; }
     S.mesas = mesas; pintarMesas(); dibujar();
     alert(`Importadas ${mesas.length} mesa(s).`);
-  } catch (err) { alert('No pude leer el archivo: ' + err); }
-  e.target.value = '';
+  } catch (err) { alert("No pude leer el archivo: " + err); }
+  e.target.value = "";
 });
-document.getElementById('plantilla').addEventListener('click', () => {
+$("plantilla").addEventListener("click", () => {
   const ejemplo = [
-    {nombre:'Dungeons & Dragons', tipo:'Campaña', inicio:'18:00', horario:'18:00 – 22:00', players:'4', descripcion:'Una campaña de fantasía clásica.', nivel:'NIVEL 3', master:'[MÁSTER]', color:'sol', url:''},
-    {nombre:'Hombre Lobo', tipo:'One Shot', inicio:'19:00', horario:'19:00 – 21:00', players:'5', descripcion:'Un pueblo con miedo a la luna.', nivel:'RANGO 1', master:'[MÁSTER]', color:'musgo', url:''}
-  ];
-  const ws = XLSX.utils.json_to_sheet(ejemplo, { header: COLUMNAS });
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Mesas');
-  XLSX.writeFile(wb, 'plantilla_mesas.xlsx');
+    { nombre: "Dungeons & Dragons", tipo: "Campaña", inicio: "18:00", horario: "18:00 – 22:00", players: "4", descripcion: "Una campaña de fantasía clásica.", nivel: "NIVEL 3", master: "[MÁSTER]", color: "sol", url: "" },
+    { nombre: "Hombre Lobo", tipo: "One Shot", inicio: "19:00", horario: "19:00 – 21:00", players: "5", descripcion: "Un pueblo con miedo a la luna.", nivel: "RANGO 1", master: "[MÁSTER]", color: "musgo", url: "" }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ejemplo, { header: COLUMNAS }), "Mesas");
+  XLSX.writeFile(wb, "plantilla_mesas.xlsx");
 });
-
-function pintarMesas(){
-  const cont = document.getElementById('mesas'); cont.innerHTML = '';
-  S.mesas.forEach((m,i)=>{
-    const d = document.createElement('div'); d.className='mesa';
-    const colores = Object.entries(COLORES).map(([c,n])=>`<option value="${c}" ${c===m.color?'selected':''}>${n}</option>`).join('');
-    const tipos = ['Campaña','One Shot'].map(t=>`<option ${t===m.tipo?'selected':''}>${t}</option>`).join('');
+function pintarMesas() {
+  const cont = $("mesas"); cont.innerHTML = "";
+  S.mesas.forEach((m, i) => {
+    const d = document.createElement("div"); d.className = "mesa";
+    const colores = Object.entries(COLORES).map(([c, n]) => `<option value="${c}" ${c === m.color ? "selected" : ""}>${n}</option>`).join("");
+    const tipos = ["Campaña", "One Shot"].map((t) => `<option ${t === m.tipo ? "selected" : ""}>${t}</option>`).join("");
     d.innerHTML = `
-      <label>Número</label><input type="text" value="${esc(m.num||'')}" data-k="num">
       <label>Nombre</label><input type="text" value="${esc(m.nombre)}" data-k="nombre">
+      <label>Sistema / juego (una mesa: píldora; si falta, va el tipo)</label><input type="text" value="${esc(m.sistema || "")}" data-k="sistema">
       <label>Tipo</label><select data-k="tipo">${tipos}</select>
-      <label>Hora de inicio</label><input type="text" value="${esc(m.inicio||'')}" data-k="inicio" placeholder="18:00">
-      <label>Horario de la mesa (ej. 18:00 – 22:00)</label><input type="text" value="${esc(m.hora||'')}" data-k="hora" placeholder="18:00 – 22:00">
-      <label>Players que buscas</label><input type="text" value="${esc(m.buscamos||'')}" data-k="buscamos" placeholder="4">
-      <label>Descripción</label><textarea data-k="desc">${esc(m.desc)}</textarea>
-      <label>Nivel (píldora)</label><input type="text" value="${esc(m.nivel||'')}" data-k="nivel">
+      <label>Hora de inicio</label><input type="text" value="${esc(m.inicio || "")}" data-k="inicio" placeholder="18:00">
+      <label>Horario de la mesa (ej. 18:00 – 22:00)</label><input type="text" value="${esc(m.hora || "")}" data-k="hora" placeholder="18:00 – 22:00">
+      <label>Players que buscas (cupos)</label><input type="text" value="${esc(m.buscamos || "")}" data-k="buscamos" placeholder="4">
+      <label>Lema del GM (una mesa, opcional)</label><input type="text" value="${esc(m.lema || "")}" data-k="lema">
+      <label>Descripción (resumen; en una mesa va solo al texto)</label><textarea data-k="desc">${esc(m.desc)}</textarea>
+      <label>Nivel (píldora)</label><input type="text" value="${esc(m.nivel || "")}" data-k="nivel">
       <label>Máster</label><input type="text" value="${esc(m.master)}" data-k="master">
-      <label>Color</label><select data-k="color">${colores}</select>
-      <label><input type="checkbox" data-k="grupo" ${m.grupo?'checked':''} style="width:auto"> Mostrar QR de grupo</label>
-      <label>URL del QR (se genera sola)</label><input type="text" value="${esc(m.url||'')}" data-k="url" placeholder="https://...">
+      <label>Color (resumen)</label><select data-k="color">${colores}</select>
+      <label><input type="checkbox" data-k="grupo" ${m.grupo ? "checked" : ""} style="width:auto"> Mostrar QR de grupo (resumen)</label>
+      <label>URL del grupo (QR en el resumen; enlace en el formato 1.91:1)</label><input type="text" value="${esc(m.url || "")}" data-k="url" placeholder="https://...">
       <button class="sec" data-del="1">Eliminar mesa</button>`;
-    d.querySelectorAll('[data-k]').forEach(el=>el.addEventListener('input', ()=>{ m[el.dataset.k] = el.type==='checkbox' ? el.checked : el.value; dibujar(); }));
-    d.querySelectorAll('select[data-k]').forEach(el=>el.addEventListener('change', ()=>{ m[el.dataset.k] = el.value; dibujar(); }));
-    d.querySelector('[data-del]').addEventListener('click', ()=>{ S.mesas.splice(i,1); pintarMesas(); dibujar(); });
+    d.querySelectorAll("[data-k]").forEach((el) => el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input",
+      () => { m[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; dibujar(); }));
+    d.querySelector("[data-del]").addEventListener("click", () => { S.mesas.splice(i, 1); if (!S.mesas.length) S.mesas.push({ nombre: "Nueva mesa", tipo: "Campaña", master: "[MÁSTER]", color: "#FFE600", grupo: true }); pintarMesas(); dibujar(); });
     cont.appendChild(d);
   });
 }
-// Datos que manda la herramienta Mesas (:8790/mesas) en la URL: #datos=<base64 de JSON>
+
+// Datos que manda la herramienta Mesas (tools/mesas_admin.html, :8790/mesas) en la URL: #datos=<base64 de JSON>
 try {
   const h = location.hash.match(/datos=([^&]+)/);
   if (h) {
     const d = JSON.parse(decodeURIComponent(escape(atob(h[1]))));
-    for (const k of ['invita','titulo','subtitulo','info','lugar','contacto']) if (d[k]) S[k] = d[k];
+    for (const k of ["invita", "titulo", "subtitulo", "info", "lugar", "contacto", "formato", "familia"]) if (d[k]) S[k] = d[k];
     if (Array.isArray(d.mesas) && d.mesas.length) S.mesas = d.mesas;
   }
-} catch (e) { console.warn('datos de la URL no válidos', e); }
+} catch (e) { console.warn("datos de la URL no válidos", e); }
+
 // valores iniciales
-for (const id of GENERALES) document.getElementById(id).value = S[id];
-document.getElementById('qrUrl').value = S.qrUrl; document.getElementById('qrTexto').value = S.qrTexto; document.getElementById('qrOn').checked = S.qrOn;
-pintarMesas(); enlazar(); dibujar();
+const fams = REG.tipos.mesa && REG.tipos.mesa.familias ? Object.keys(REG.tipos.mesa.familias) : ["clasica"];
+$("familia").innerHTML = fams.map((f) => `<option value="${f}">${f}</option>`).join("");
+if (!fams.includes(S.familia)) S.familia = fams[0];
+$("receta").innerHTML = Object.entries(D.RECIPES).map(([k, r]) => `<option value="${k}">${esc(r.label)}</option>`).join("");
+for (const id of GENERALES) $(id).value = S[id];
+for (const id of CHECKS) $(id).checked = !!S[id];
+pintarMesas(); enlazar();
+const ok = await loadFonts();
+$("estado").textContent = ok ? "" : "⚠ No se pudieron cargar las fuentes: abre el editor desde un servidor (no con doble clic).";
+dibujar();
+})();
 </script></body></html>

@@ -1,0 +1,11 @@
+{
+  "_como_usarlo": "Copia este archivo dentro de la carpeta de la publicación y renómbralo info.json. Todo es opcional, pero sin «consentimiento» la pieza NO se puede aprobar hasta que lo marques en Publicaciones.",
+  "titulo": "ASÍ JUGAMOS EL SÁBADO.",
+  "texto": "Una tarde de dados, risas y mapas dibujados a mano. Gracias por llegar con tantas historias.",
+  "fecha": "2026-12-05",
+  "redes": ["facebook", "instagram", "telegram", "whatsapp_grupo"],
+  "receta": "general",
+  "consentimiento": "solo_manos",
+  "_consentimiento_valores": "caras_ok (todas las personas que se ven dieron permiso) | solo_manos (solo se ven manos) | sin_personas (no sale nadie)",
+  "tipo": "material"
+}

@@ -78,6 +78,18 @@ Un editor web para hacer publicaciones sin saber diseño. Eliges la plantilla, c
 | `subtitulo_tiktok` / `gancho_tiktok` / `overlay_tiktok` | Estilo TikTok: subtítulo de 1 a 3 palabras (5 estilos: karaoke, caja, recorte, pop, editorial), gancho inicial y marca discreta (transparentes) | 1080 × 1920 |
 | `numero_tiktok` | Número y título para videos tipo lista (transparente) | 1080 × 1920 |
 | `audiograma` | Clip de podcast: foto, onda de sonido y frase | 1080 × 1080 |
+| `partida_post` / `partida_historia` | Partida de rol (familia clásica; también `partida_boleto_*`, `partida_afiche_*`, `partida_ficha_*`). Campo opcional `lema` (frase del GM, una línea) | 1080 × 1350 / 1080 × 1920 |
+| `partida_enlace` | Partida de rol para post con enlace (Facebook, Telegram): mismos campos + `enlace` (URL, se muestra corta abajo) | 1200 × 630 |
+| `podcast_enlace` | Podcast para post con enlace (campos de `podcast_cuadrado`) | 1200 × 630 |
+| `evento_enlace` | Evento semanal para post con enlace (campos de `evento_vertical`) | 1200 × 630 |
+| `mesas_rol_post` / `_historia` | Resumen de hasta 3 mesas de rol por imagen (rotación y editor de mesas) | 1080 × 1350 / 1080 × 1920 |
+| `ludoteca_post` / `_historia` | Ludoteca familiar: hasta 4 juegos | 1080 × 1350 / 1080 × 1920 |
+
+**Plantillas de enlace (1.91:1):** texto a la izquierda y foto o ilustración en el bloque derecho. Facebook puede tapar la franja de abajo con el título del enlace, así que debajo de y ≈ 556 solo van adornos, la URL corta y el @usuario.
+
+**Registro de publicaciones:** qué plantilla usa cada tipo de publicación (mesa, mesas_semana, ludoteca, episodio, evento, material…) en cada formato (post, historia, enlace…) y qué formatos acepta cada red está en [`../brand/publicaciones.json`](../brand/publicaciones.json), la fuente única. Léelo con `tools/registro_publicaciones.py` (`plantilla(tipo, formato, familia)`); `python -I tools/registro_publicaciones.py --validar` comprueba que todas existan en `templates.js`. `tools/rotacion.py`, `tools/publicaciones_auto.py` y `mesas-editor.html` eligen la plantilla así, sin ids fijos.
+
+**Editor de mesas (`mesas-editor.html`):** formulario, importación de Excel/CSV y datos de la herramienta Mesas (`#datos=`). Ya no tiene diseño propio: dibuja con estas plantillas. Una mesa → tipo `mesa` (estilo clásica/boleto/afiche/ficha y formato post, historia o enlace); varias mesas → tipo `mesas_semana` (3 mesas por imagen). Descarga PNG del tamaño de la plantilla y, desde este PC, envía a Publicaciones (`:8790/api/nueva_pieza`) con `tipo`, `formato` y `plantilla`.
 
 **Fotos:** pulsa *Elegir foto* y la foto se reduce sola a un máximo de 2400 px. En el JSON para `render_editor.py`, el campo de foto lleva la ruta de la imagen, relativa al archivo JSON. Hay un ejemplo en [`ejemplos/fotos_video.json`](ejemplos/fotos_video.json).
 

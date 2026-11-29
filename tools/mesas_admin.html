@@ -249,7 +249,8 @@ function enlazar() {
     leerForm();
     const m = actual, d = { subtitulo: m.titulo, mesas: [{ num: "01", nombre: m.titulo, tipo: m.tipo,
       hora: [m.inicio, m.fin].filter(Boolean).join("–"), buscamos: String(Math.max(0, (Number(m.cupos) || 0) - ocupados(m)) || ""),
-      desc: m.descripcion, nivel: m.nivel, master: m.narra || "[MÁSTER]", color: m.color || "#FFE600", url: m.grupo.enlace || "", grupo: !!m.grupo.enlace }],
+      desc: m.descripcion, nivel: m.nivel, master: m.narra || "[MÁSTER]", color: m.color || "#FFE600", url: m.grupo.enlace || "", grupo: !!m.grupo.enlace,
+      sistema: m.sistema || "", cupos: m.cupos || "", fecha: m.fecha || "" }],
       info: fechaBonita(m), lugar: m.lugar };
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(d))));
     window.open(`http://${location.hostname}:5505/editor/mesas-editor.html#datos=${b64}`, "_blank");

@@ -2,7 +2,8 @@
 
 Vigila la carpeta de entrada (tools/publicaciones_auto.json → carpeta_entrada). Por cada imagen nueva:
   1. La IA local (Ollama, modelo con visión) la analiza y devuelve JSON: tipo, títulos y textos.
-  2. Con esos datos llena la plantilla del kit (ludoteca_post o mesas_rol_post) y renderiza PNG.
+  2. Con esos datos llena la plantilla del kit que dice el registro brand/publicaciones.json
+     (tipo ludoteca o mesas_semana, formato de rotacion_config.json → formato) y renderiza PNG.
   3. La deja en salida/rotacion/estado.json como "pendiente_aprobacion" → la ves y apruebas en
      la página de administración (http://127.0.0.1:8790). Nada sale a ninguna red desde aquí.
 Lo ya procesado queda en bandeja/procesados.json (no se repite).
@@ -13,6 +14,8 @@ Uso:  python -I tools/publicaciones_auto.py            vigila la carpeta (cada 1
 import base64, datetime as dt, json, pathlib, re, shutil, subprocess, sys, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import registro_publicaciones as registro  # noqa: E402  (brand/publicaciones.json: qué plantilla usa cada tipo)
 CFG = json.loads((ROOT / "tools" / "publicaciones_auto.json").read_text(encoding="utf-8"))
 ROT_CFG = json.loads((ROOT / "tools" / "rotacion_config.json").read_text(encoding="utf-8"))
 ENTRADA = pathlib.Path(CFG["carpeta_entrada"])
@@ -21,6 +24,7 @@ ESTADO = OUT / "estado.json"
 BANDEJA = ROOT / "bandeja"
 PROCESADOS = BANDEJA / "procesados.json"
 EXT = {".png", ".jpg", ".jpeg", ".webp"}
+FORMATO = ROT_CFG.get("formato", "post")   # formato del registro para las piezas automáticas
 
 PROMPT = """Eres el asistente de redes de Tazón para Dos, un espacio de juegos de mesa y rol en Bogotá (Engativá).
 Mira la imagen y responde SOLO un JSON con estas claves:
@@ -68,7 +72,7 @@ def construir(analisis: dict, imagen: pathlib.Path, nombre: str):
              "fecha": rot["fecha_evento"].split(" · ")[0], "hora": rot["fecha_evento"].split(" · ")[1]}
         for i, j in enumerate(analisis["juegos"][:4], 1):
             v[f"j{i}"], v[f"d{i}"] = limpiar(j.get("nombre")), limpiar(j.get("descripcion"))
-        plantilla, tipo = "ludoteca_post", "juegos"
+        plantilla, tipo = registro.plantilla("ludoteca", FORMATO), "juegos"
     elif analisis.get("tipo") == "mesas" and analisis.get("mesas"):
         v = {**base, "fondo": "completo", "titulo": "Sábado", "subtitulo": limpiar(analisis.get("titulo", "Mesas de rol"))[:40],
              "info": rot["fecha_evento"]}
@@ -78,7 +82,7 @@ def construir(analisis: dict, imagen: pathlib.Path, nombre: str):
             v[f"b{i}"], v[f"d{i}"], v[f"p{i}"] = "", limpiar(m.get("descripcion")), limpiar(m.get("nivel"))
             v[f"m{i}"], v[f"c{i}"] = "[MÁSTER]", "#FFE600"
             v[f"url{i}"] = ""
-        plantilla, tipo = "mesas_rol_post", "mesas"
+        plantilla, tipo = registro.plantilla("mesas_semana", FORMATO), "mesas"
     else:
         return None
     trabajo = [{"template": plantilla, "values": v, "output": f"salida/rotacion/{nombre}.png"}]

@@ -1881,6 +1881,7 @@
   const partidaFields = [foto("foto", "Foto o ilustración (opcional)"), enfoque(), f.receta, f.invertir,
     { key: "juego", label: "Juego / sistema (píldora)", type: "text", default: "JUEGO DE ROL" },
     { key: "titulo", label: "Nombre de la partida", type: "text", default: "UNA NUEVA AVENTURA." },
+    { key: "lema", label: "Lema del GM (opcional, una línea)", type: "text", default: "" },
     { key: "dia", label: "Día (número)", type: "text", default: "1" }, { key: "mes", label: "Mes (abreviado)", type: "text", default: "NOV" },
     { key: "fecha", label: "Fecha", type: "text", default: "Sábado 1 de noviembre" },
     { key: "hora", label: "Hora", type: "text", default: SCHEDULE || "[HORA]" },
@@ -1949,10 +1950,10 @@
     return [v.nivel, v.cupos, v.narra].map((x) => String(x || "").trim().toUpperCase()).filter(Boolean).map((a, i) => [a, cc[i % 3]]);
   };
   // Chips que caben en maxW: bajan de tamaño hasta 22 px y, si aún no caben, se quedan los primeros
-  function chipsAjustados(x, y, items, h, size, maxW) {
+  function chipsAjustados(x, y, items, h, size, maxW, min = 22) {
     const total = (its, fs) => its.reduce((acc, [l]) => acc + D.measure(l, "sans", fs, 700, 2) + 56 + 16, -16);
     let its = items, fs = size;
-    while (fs > 22 && total(its, fs) > maxW) fs -= 1;
+    while (fs > min && total(its, fs) > maxW) fs -= 1;
     while (its.length > 1 && total(its, fs) > maxW) its = its.slice(0, -1);
     if (its.length === 1 && total(its, fs) > maxW) return "";
     return D.chips(x, y, its, h, fs);
@@ -1963,6 +1964,13 @@
   };
   // Filas de la tarjeta de datos: fecha, hora y la dirección (la fila de ubicación); sin dirección, cae al lugar
   const filasPartida = (v) => [["calendario", v.fecha], ["reloj", v.hora], ["ubicacion", v.direccion || v.lugar]].filter((x) => String(x[1] || "").trim());
+  // Lema del GM: una sola línea en cursiva bajo el titular (vacío = no se dibuja ni ocupa espacio). yTop = borde superior
+  function lemaPartida(v, x, yTop, maxW, ink, size, min = 25) {
+    const raw = String(v.lema || "").trim();
+    if (!raw) return { svg: "", h: 0 };
+    const t = fitClip(`«${raw}»`, size, min, maxW, "sans", 600);
+    return { svg: `<text x="${x}" y="${Math.round(yTop + t.size * 0.82)}" class="sans" font-weight="600" font-style="italic" font-size="${t.size}" fill="${ink}">${D.esc(t.text)}</text>`, h: Math.round(t.size * 1.15) };
+  }
 
   add({
     id: "partida_post", name: "Partida de rol 4:5", group: "Partidas", w: 1080, h: 1350, fields: partidaFields,
@@ -1975,8 +1983,9 @@
         // La foto cede alto si el titular ocupa dos líneas, para que los chips no choquen con el botón
         const alto = (fh) => {
           const t = titularPartida(v, r, 64, 200 + fh, 96, 952, 56);
-          const c = Math.round(t.bottom + 40), n = filasPartida(v).length;
-          return { t, c, fin: c + 80 + n * 32 * 2.6 + 32 * 0.8 + 34 + (chipsPartida(v, r.block).length ? 58 : 0) };
+          const lm = lemaPartida(v, 64, t.bottom + 10, 952, r.ink, 32);
+          const c = Math.round(t.bottom + 40 + (lm.h ? lm.h + 10 : 0)), n = filasPartida(v).length;
+          return { t, lm, c, fin: c + 80 + n * 32 * 2.6 + 32 * 0.8 + 34 + (chipsPartida(v, r.block).length ? 58 : 0) };
         };
         let fh = 380, L = alto(fh);
         if (L.fin > 1200) { fh = Math.max(220, fh - (L.fin - 1200)); L = alto(fh); }
@@ -1984,13 +1993,14 @@
         cut = L.c;
         top = `${D.photo(64, 170, 952, fh, v.foto, { focus: v.enfoque, shadow: true, shadowColor: r.shadow })}
           ${pillJuego(96, 200, 56, INK, CREAM, v, 22, 700)}
-          ${hojaFecha(920, 250, v.dia, v.mes, 0.8)}${tt.svg}`;
+          ${hojaFecha(920, 250, v.dia, v.mes, 0.8)}${tt.svg}${L.lm.svg}`;
         sello = selloPartida(900, 170 + fh - 80, v.sello, r, 0.8);
       } else {
         const tt = titularPartida(v, r, 60, 270, 140, 690, 64);
-        cut = Math.max(640, Math.round(tt.bottom + 60));
+        const lm = lemaPartida(v, 64, tt.bottom + 14, 690, r.ink, 36);
+        cut = Math.max(640, Math.round(tt.bottom + 60 + (lm.h ? lm.h + 14 : 0)));
         top = `${pillJuego(64, 186, 50, pillFill, pillInk, v, 22, 680)}
-          ${tt.svg}${hojaFecha(905, 370, v.dia, v.mes)}${D.sparkle(800, 205, 40, r.ink)}${v.sello ? "" : D.sparkle(1010, 540, 44, CREAM)}`;
+          ${tt.svg}${lm.svg}${hojaFecha(905, 370, v.dia, v.mes)}${D.sparkle(800, 205, 40, r.ink)}${v.sello ? "" : D.sparkle(1010, 540, 44, CREAM)}`;
         sello = selloPartida(925, cut - 80, v.sello, r, 0.85);
       }
       const filas = filasPartida(v), size = conFoto ? 32 : 40;
@@ -2017,17 +2027,19 @@
       if (conFoto) {
         // Foto a sangre arriba (detrás de la interfaz de Instagram solo queda foto, nunca texto clave)
         tt = titularPartida(v, r, 70, 770, 112, 940, 60);
-        cut = Math.round(tt.bottom + 40);
+        const lm = lemaPartida(v, 72, tt.bottom + 10, 936, r.ink, 38);
+        cut = Math.round(tt.bottom + 40 + (lm.h ? lm.h + 10 : 0));
         top = `${D.photo(0, 0, 1080, 660, v.foto, { focus: v.enfoque, stroke: false, path: "M0,0 H1080 V600 L0,660 Z", guide: [540, 420] })}
           <path d="M0,660 L1080,600" stroke="${INK}" stroke-width="6"/>${headerChip(64, 250)}
           ${hojaFecha(900, 560, v.dia, v.mes, 0.8)}
-          ${pillJuego(72, 690, 56, pillFill, pillInk, v, 22, 720)}${tt.svg}`;
+          ${pillJuego(72, 690, 56, pillFill, pillInk, v, 22, 720)}${tt.svg}${lm.svg}`;
       } else {
         tt = titularPartida(v, r, 70, 500, 160, 720, 64);
-        cut = Math.max(900, Math.round(tt.bottom + 70));
+        const lm = lemaPartida(v, 72, tt.bottom + 14, 720, r.ink, 40);
+        cut = Math.max(900, Math.round(tt.bottom + 70 + (lm.h ? lm.h + 14 : 0)));
         top = `${D.header(132, 300, 1.22, r.ink)}
           ${pillJuego(76, 400, 60, pillFill, pillInk, v, 24, 760)}
-          ${tt.svg}${hojaFecha(920, 610, v.dia, v.mes, 0.95)}${v.sello ? "" : D.sparkle(990, 430, 70, r.accent)}`;
+          ${tt.svg}${lm.svg}${hojaFecha(920, 610, v.dia, v.mes, 0.95)}${v.sello ? "" : D.sparkle(990, 430, 70, r.accent)}`;
       }
       const filas = filasPartida(v), size = conFoto ? 34 : 42;
       const cardY = cut + 80, card = D.infoCard(76, cardY, 928, filas, size);
@@ -2400,6 +2412,129 @@
     id: "mesas_rol_historia", name: "Mesas de rol 9:16", group: "Partidas", w: 1080, h: 1920, fields: mesasRolFields,
     variants: [{ foto: "" }],
     render(v) { return mesasRolRender(v, 1920); },
+  });
+
+  // ============================================================ ENLACE 1.91:1 (Facebook y Telegram con enlace, 1200×630)
+  // Texto a la izquierda (x 70–670), foto o ilustración en el bloque de la derecha (diagonal x 760 → 700).
+  // Facebook puede tapar o recortar la franja inferior con el título del enlace: debajo de y ≈ 556 solo van
+  // adornos y el @usuario, nunca datos clave. Los textos no bajan de 25 px (≈ 22 px a 1080 de ancho).
+  const EW = 1200, EH = 630, EM = 70, E_COL = 600, E_SAFE = 556;
+  const E_BLOCK = `M760,0 H${EW} V${EH} H700 Z`;
+  // Recorta con «…» lo que no quepa ni a min px (solo pasa con textos muy largos)
+  function fitClip(text, size, min, maxW, kind = "sans", weight = 700, spacing = 0) {
+    let t = String(text || "").trim();
+    let s = D.fit(t, size, maxW, kind, weight, spacing);
+    if (s >= min) return { text: t, size: s };
+    s = min;
+    const words = t.split(/\s+/);
+    while (words.length > 1 && D.measure(words.join(" ") + "…", kind, s, weight, spacing) > maxW) words.pop();
+    let out = words.join(" ");
+    // Una sola palabra larga (p. ej. una URL): se corta por letras
+    while (out.length > 1 && D.measure(out + "…", kind, s, weight, spacing) > maxW) out = out.slice(0, -1);
+    return { text: out + (out === t ? "" : "…"), size: s };
+  }
+  // Fondo, bloque derecho (foto o color con puntos), franja crema, triángulo de esquina y encabezado
+  function enlaceBase(r, v, conFoto) {
+    const c1 = r.block === SUN ? CORAL : SUN, c2 = r.block === CORAL ? TEAL : CORAL;
+    const derecha = conFoto
+      ? D.photo(0, 0, EW, EH, v.foto, { focus: v.enfoque, stroke: false, path: E_BLOCK, guide: [975, 330], guideSize: 110 })
+      : `<path d="${E_BLOCK}" fill="${r.block}"/><path d="${E_BLOCK}" fill="url(#dots)"/>`;
+    return `${D.background(EW, EH, r.bg, r.light)}${derecha}
+      <path d="M732,0 H760 L700,${EH} H672 Z" fill="${stripeOf(r)}"/><path d="M760,0 L700,${EH}" stroke="${INK}" stroke-width="6"/>
+      ${D.corner(EW, c1, c2, 150)}${D.header(118, 82, 1.15, r.ink)}`;
+  }
+  // Fila con icono + texto (fecha, lugar…). y = línea base del texto
+  function filaEnlace(ic, y, text, ink, size = 32) {
+    const t = fitClip(text, size, 25, E_COL - 52);
+    return `${D.icon(ic, EM + 18, y - t.size * 0.36, 38, ink)}<text x="${EM + 52}" y="${y}" class="sans" font-weight="700" font-size="${t.size}" fill="${ink}">${D.esc(t.text)}</text>`;
+  }
+  // URL sin protocolo ni «www.», abajo a la izquierda (franja que Facebook puede tapar: no es dato clave)
+  const enlaceCorto = (url, ink) => {
+    const t = fitClip(String(url || "").trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, ""), 25, 25, 560, "sans", 700);
+    return t.text ? `<text x="${EM}" y="604" class="sans" font-weight="700" font-size="${t.size}" fill="${ink}">${D.esc(t.text)}</text>` : "";
+  };
+  const usuarioEnlace = (v) => {
+    const t = fitClip(v.usuario, 25, 25, 380, "sans", 700, 2);
+    return t.text ? D.pillAuto(EW - 64, EH - 66, 46, CREAM, INK, t.text, t.size, { anchor: "end", stroke: INK }) : "";
+  };
+  // Pila del lado izquierdo: titular (baja de tamaño hasta que todo quepa encima de E_SAFE), chips y filas
+  // lema(yTop) → { svg, h }: línea opcional bajo el titular (lema del GM)
+  function pilaEnlace(top, titular, chips, filas, ink, lema = () => ({ svg: "", h: 0 })) {
+    const pitch = 46, cuenta = (tb, conChips) => tb + lema(tb + 8).h + 18 + (conChips && chips.length ? 50 + 26 : 6) + 32 + (filas.length - 1) * pitch;
+    let size = titular.max, t, conChips = true;
+    for (;;) {
+      t = titular.draw(top, size);
+      if (cuenta(t.bottom, conChips) <= E_SAFE || size <= titular.min) break;
+      size -= 4;
+    }
+    if (cuenta(t.bottom, conChips) > E_SAFE) conChips = false;
+    const lm = lema(t.bottom + 8);
+    let y = t.bottom + lm.h + 18, svg = t.svg + lm.svg;
+    if (conChips && chips.length) { svg += chipsAjustados(EM, y, chips, 50, 26, E_COL, 25); y += 50 + 26; } else y += 6;
+    filas.forEach(([ic, txt], i) => { svg += filaEnlace(ic, Math.round(y + 32 + i * pitch), txt, ink); });
+    return svg;
+  }
+
+  add({
+    id: "partida_enlace", name: "Partida de rol · enlace 1.91:1", group: "Partidas", w: 1200, h: 630,
+    // enlace: la URL del post (la pasan la web y publicador.js); se muestra corta abajo, sin ser dato clave
+    fields: [...partidaFields, { key: "enlace", label: "Enlace (URL de la publicación, opcional)", type: "text", default: "" }],
+    variants: [...INV_VARIANTS, { sello: "", lema: "" }],
+    render(v) {
+      const r = rec(v), conFoto = !!v.foto;
+      const pillFill = r.ink === CREAM ? TEAL : INK, pillInk = r.ink === CREAM ? INK : CREAM;
+      const pill = pillJuego(EM, 150, 50, pillFill, pillInk, v, 26, E_COL);
+      const filas = [["calendario", [v.fecha, v.hora].filter((x) => String(x || "").trim()).join(" · ")], ["ubicacion", v.direccion || v.lugar]]
+        .filter((x) => String(x[1] || "").trim());
+      const titular = { max: 92, min: 52, draw: (top, s) => titularPartida(v, r, EM, top, s, E_COL, Math.min(s, 52)) };
+      const derecha = conFoto ? "" : D.illustration(v.tipo === "mesa" ? "mesa" : "rol", 960, 360, 0.6);
+      return `${enlaceBase(r, v, conFoto)}${derecha}${pill}
+        ${pilaEnlace(pill ? 222 : 160, titular, chipsPartida(v, r.bg), filas, r.ink, (y) => lemaPartida(v, EM, y, E_COL, r.ink, 28))}
+        ${enlaceCorto(v.enlace, r.ink)}${hojaFecha(852, 150, v.dia, v.mes, 0.84)}${selloPartida(1090, 455, v.sello, r, 0.84)}${usuarioEnlace(v)}`;
+    },
+  });
+
+  add({
+    id: "podcast_enlace", name: "Podcast · enlace 1.91:1", group: "Podcast", w: 1200, h: 630, fields: podFields,
+    variants: [{ etiqueta: "" }],
+    render(v) {
+      const r = RECIPES.podcast;
+      const tag = v.etiqueta ? D.pillAuto(EM, 150, 50, TEAL, INK, String(v.etiqueta), D.fit(String(v.etiqueta), 26, E_COL - 60, "sans", 700, 2)) : "";
+      const y1 = tag ? 298 : 250, s1 = D.fit(v.linea1, 96, E_COL), s2 = D.fit(v.linea2, 108, E_COL - 10);
+      const y2 = y1 + Math.round(s2 * 0.98);
+      const p = D.paragraph(EM, y2 + 50, v.texto, 26, E_COL, CREAM, { maxLines: 2, lineHeight: 33 });
+      const cta = fitClip(v.cta, 25, 25, E_COL - 70, "sans", 700, 2);
+      const ctaY = Math.min(E_SAFE - 52, y2 + 50 + p.height);
+      return `${enlaceBase(r, v, false)}
+        <ellipse cx="955" cy="486" rx="160" ry="16" fill="${INK}" opacity="0.22"/>
+        ${D.mic(955, 300, 0.74, CREAM)}${D.d20(800, 470, 54, 12, false)}${D.sparkle(1120, 250, 40, CREAM)}${D.sparkle(820, 170, 50, SUN)}
+        ${D.waveform(790, 1150, 545, 34, INK)}${tag}
+        ${D.headline(EM, y1, v.linea1, s1, CREAM)}${D.headline(EM, y2, v.linea2, s2, SUN, TEAL, 7)}
+        ${p.svg}${cta.text ? D.pillAuto(EM, ctaY, 52, SUN, INK, cta.text, cta.size) : ""}${usuarioEnlace(v)}`;
+    },
+  });
+
+  add({
+    id: "evento_enlace", name: "Evento semanal · enlace 1.91:1", group: "Eventos", w: 1200, h: 630, fields: eventoFields,
+    variants: [{ receta: "podcast" }, { receta: "mesa", dado: false }],
+    render(v) {
+      const r = RECIPES[v.receta] || RECIPES.general;
+      const tag = v.etiqueta ? D.pillAuto(EM, 150, 50, r.ink === CREAM ? TEAL : INK, r.ink === CREAM ? INK : CREAM, String(v.etiqueta), D.fit(String(v.etiqueta), 26, E_COL - 60, "sans", 700, 2)) : "";
+      const cc = chipColors(r.bg);   // los chips van sobre el fondo, no sobre el bloque
+      const chips = splitList(v.actividades).map((a, i) => [a.toUpperCase(), cc[i % 3]]);
+      const filas = [["calendario", [v.dia, v.horario].filter((x) => String(x || "").trim()).join(" · ")], ["ubicacion", v.lugar]]
+        .filter((x) => String(x[1] || "").trim());
+      // Titular en dos renglones fijos (línea 1 en tinta, línea 2 destacada), como en evento_vertical
+      const titular = { max: 100, min: 56, draw: (top, s) => {
+        const a = D.fit(v.linea1, Math.round(s * 0.84), E_COL), b = D.fit(v.linea2, s, E_COL - 10);
+        const y1 = Math.round(top + a * 0.8), y2 = Math.round(y1 + b * 0.98);
+        return { svg: D.headline(EM, y1, v.linea1, a, r.ink) + D.headline(EM, y2, v.linea2, b, r.hl, r.hlShadow, 7), bottom: y2 + 8 };
+      } };
+      const frase = fitClip(v.frase, 25, 25, 560);
+      return `${enlaceBase(r, v, false)}${D.illustration(v.dado ? "mixto" : "mesa", 955, 340, 0.5)}${tag}
+        ${pilaEnlace(tag ? 222 : 160, titular, chips, filas, r.ink)}
+        ${frase.text ? `<text x="${EM}" y="604" class="sans" font-weight="700" font-size="${frase.size}" fill="${r.ink}">${D.esc(frase.text)}</text>` : ""}${usuarioEnlace(v)}`;
+    },
   });
 
   window.TPDTemplates = templates;
