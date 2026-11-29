@@ -23,8 +23,9 @@ Caminos:
     está configurada, encola facebook_imagen en el Estudio TikTok: el bot de navegador publica la pieza.
   - Clips del Estudio (tipo video): Reel de Facebook/Instagram por la nube con video_rel = drive_rel de
     podcast\tiktok\trabajos\<id>\drive_video.json (el Apps Script lo abre con DriveApp). Sin ese archivo, «programado».
-  - Piezas de video (pieza con <id>.mp4, material de Drive): por la nube SOLO si Ajustes → nube_reels (se manda el MP4
-    en base64; contrato por confirmar). Si no, queda «programado» con el aviso. facebook_imagen no publica videos.
+  - Piezas de video (pieza con <id>.mp4, material de Drive): el MP4 se copia a la carpeta del podcast en Drive
+    (_entrada_material/_publicar/<id>.mp4, vía Drive para escritorio) y la nube lo publica con video_rel. Con
+    Ajustes → nube_reels = false quedan «programado» con aviso. facebook_imagen no publica videos.
   - WhatsApp grupo (ruta navegador) → bot local (tools\whatsapp_web.py) a la hora; solo uno a la vez. Solo piezas
     aprobadas por una persona (agendar lo exige salvo en ensayo).
   - Si el PC estaba apagado: al encender publica lo atrasado, salvo lo que pase de «retraso_max_h» (24 h por defecto):
@@ -36,7 +37,7 @@ Archivos (todo en salida\cola\, que está en .gitignore): cola.db (SQLite), ajus
 mensajes\ (texto de cada envío para los bots), trabajador.log.
 Pruebas sin publicar nada (carpetas temporales, nube y bots falsos):  python -I tools\cola_publicaciones.py --prueba
 """
-import base64, datetime as dt, hashlib, io, json, pathlib, sqlite3, sys, threading, time, urllib.request, uuid
+import base64, datetime as dt, hashlib, io, json, os, pathlib, shutil, sqlite3, sys, threading, time, urllib.request, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -48,7 +49,10 @@ DEL_REGISTRO = {"whatsapp_grupo": "whatsapp"}           # nombre en el registro 
 AL_REGISTRO = {v: k for k, v in DEL_REGISTRO.items()}
 FINALES = ("publicado", "ensayo_ok", "cancelado")
 AJUSTES_DEF = {"url_nube": "", "clave": "", "respaldo_facebook": True, "retraso_max_h": 24,
-               "antelacion_dias": 7, "activo": True, "nube_reels": False}
+               "antelacion_dias": 7, "activo": True, "nube_reels": True}
+# Videos de piezas (material de Drive): el MP4 armado se copia aquí, dentro de la carpeta del podcast en Drive, y la
+# nube lo abre con video_rel (Codigo.gs: CARPETA_PODCAST_ID). Ruta relativa a esa carpeta.
+VIDEO_PUBLICAR_REL = "_entrada_material/_publicar"
 
 
 def rutas_de(red):
@@ -141,11 +145,14 @@ class Cola:
     """Toda la lógica. Las dependencias de afuera (nube, bots, reloj) se inyectan: así las pruebas no publican nada."""
 
     def __init__(self, carpeta=None, rotacion=None, trabajos_tt=None, ahora=ahora_local, nube=None,
-                 lanzar_whatsapp=None, whatsapp_ocupado=None, encolar_estudio=None, cambiar_pieza=None, al_cambiar=None):
+                 lanzar_whatsapp=None, whatsapp_ocupado=None, encolar_estudio=None, cambiar_pieza=None, al_cambiar=None, drive_podcast=None):
         self.dir = pathlib.Path(carpeta or ROOT / "salida" / "cola")
         self.rotacion = pathlib.Path(rotacion or ROOT / "salida" / "rotacion")
         self.trabajos_tt = pathlib.Path(trabajos_tt or r"D:\TAZON_PARA_DOS\podcast\tiktok\trabajos")
         self.wa_salida = self.rotacion.parent / "whatsapp"
+        raiz_mat = (_leer(ROOT / "tools" / "entrada_material.json", {}) or {}).get("raiz") \
+            or r"G:\Mi unidad\Juegos de rol\Tazón para Dos - Podcast\_entrada_material"
+        self.drive_podcast = pathlib.Path(drive_podcast or pathlib.Path(raiz_mat).parent)  # carpeta del podcast en Drive
         self.ahora = ahora
         self._nube = nube or self._nube_http
         self._lanzar_wa = lanzar_whatsapp
@@ -511,6 +518,9 @@ class Cola:
                 aviso = ""
                 if self.es_video(f) and not aj.get("nube_reels"):
                     aviso = "video: espera a que el Apps Script acepte Reels (Ajustes → nube_reels); sigue programado"
+                elif self.es_video(f) and not self._video_pieza_rel(f):
+                    aviso = (f"video: no pude copiarlo a Drive ({self.drive_podcast}); ¿Drive para escritorio está "
+                             "montado? sigue programado")
                 elif f["tipo"] == "video" and not self._video_rel(f):
                     aviso = "clip: aún no está en Drive (falta drive_video.json en el trabajo del Estudio); sigue programado"
                 if aviso:
@@ -585,11 +595,9 @@ class Cola:
                 datos["imagen"] = {"mime": "image/jpeg", "hash": h, "datos": base64.b64encode(jpg).decode()}
             return self._nube("cola_encolar", datos)
         if self.es_video(f):
-            # Reel (FB/IG): el Apps Script lo recibe como «video» (mp4 en base64) + la portada como imagen.
-            # Contrato a confirmar con el Apps Script (lo está ampliando otro agente); por eso nube_reels va apagado.
-            mp4 = (self.rotacion / f"{f['ref']}.mp4").read_bytes()
-            datos["video"] = {"mime": "video/mp4", "hash": hashlib.sha256(mp4).hexdigest()[:24],
-                              "datos": base64.b64encode(mp4).decode()}
+            # Reel (FB/IG) y video (Telegram): el MP4 ya está en la carpeta del podcast en Drive y la nube lo abre con
+            # video_rel (Codigo.gs archivoVideo); la portada va como imagen.
+            datos["video_rel"] = self._video_pieza_rel(f)
         jpg, h = imagen_para_nube(self.rotacion / f"{f['ref']}.png")
         datos["imagen"] = {"mime": "image/jpeg", "hash": h}
         if f["imagen_hash"] != h:
@@ -607,6 +615,24 @@ class Cola:
     def _fb_por_nube(self, f, nube_ok):
         """Facebook por navegador va por la nube (que lo delega al PC) si hay nube y no es ensayo."""
         return f["red"] == "facebook" and f["ruta"] == "navegador" and nube_ok and not f["ensayo"]
+
+    def _video_pieza_rel(self, f):
+        """Copia <rotacion>/<ref>.mp4 a <Drive del podcast>/_entrada_material/_publicar/ (si cambió) y devuelve su ruta
+        relativa para video_rel. "" si Drive no está montado o la copia falla."""
+        origen = self.rotacion / f"{f['ref']}.mp4"
+        if not origen.exists() or not self.drive_podcast.exists():
+            return ""
+        rel = f"{VIDEO_PUBLICAR_REL}/{f['ref']}.mp4"
+        destino = self.drive_podcast / rel
+        try:
+            if not destino.exists() or destino.stat().st_size != origen.stat().st_size:
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                tmp = destino.with_name(destino.name + ".parcial")
+                shutil.copyfile(origen, tmp)
+                os.replace(tmp, destino)
+        except OSError:
+            return ""
+        return rel
 
     def _video_rel(self, f):
         dv = _leer(self.trabajos_tt / f["ref"] / "drive_video.json", {}) or {}
@@ -959,7 +985,9 @@ def prueba():
 
     avisos = []
     q = Cola(carpeta=tmp / "cola", rotacion=rot, trabajos_tt=tt, ahora=lambda: reloj[0], nube=nube,
-             encolar_estudio=estudio, lanzar_whatsapp=lambda a, q: llamadas.append(("wa", a)), al_cambiar=lambda: avisos.append(1))
+             encolar_estudio=estudio, lanzar_whatsapp=lambda a, q: llamadas.append(("wa", a)), al_cambiar=lambda: avisos.append(1),
+             drive_podcast=tmp / "drive_podcast")
+    (tmp / "drive_podcast").mkdir()
     q.guardar_ajustes({"url_nube": "https://script.google.com/x/exec", "clave": "k" * 24})
     # 1) con nube: FB navegador delegado + IG api + canal compartir
     cid = q.agendar({"tipo": "pieza", "ref": "p1", "publicar_en": "2026-12-01T10:00", "mensaje": "hola",
@@ -1010,13 +1038,19 @@ def prueba():
     e2 = next(x for x in q.listar() if x["id"] == cid2)["envios"][0]
     assert e2["estado"] == "ensayo_ok", e2
     assert len([x for x in llamadas if x[0] == "nube"]) == antes, "sin nube no se llama a la nube"
-    # 4) pieza de video sin nube_reels: queda programada con aviso
-    q.guardar_ajustes({"url_nube": "https://script.google.com/x/exec"})
+    # 4) pieza de video con nube_reels apagado: queda programada con aviso
+    q.guardar_ajustes({"url_nube": "https://script.google.com/x/exec", "nube_reels": False})
     (rot / "p2.mp4").write_bytes(b"\0" * 10)
     cid4 = q.agendar({"tipo": "pieza", "ref": "p2", "publicar_en": "2026-12-01T10:00", "redes": ["instagram"], "mensaje": "v"})
     q.tick()
     e4 = next(x for x in q.listar() if x["id"] == cid4)["envios"][0]
     assert e4["estado"] == "programado" and "Reels" in e4["ultimo_error"], e4
+    # 5) con nube_reels: el MP4 se copia a la carpeta del podcast en Drive y la nube lo recibe como video_rel
+    q.guardar_ajustes({"nube_reels": True})
+    q.tick()
+    enc = [d for n, a, d in (x for x in llamadas if len(x) == 3) if n == "nube" and a == "cola_encolar" and d.get("id") == cid4]
+    assert enc and enc[-1].get("video_rel") == f"{VIDEO_PUBLICAR_REL}/p2.mp4" and "video" not in enc[-1], enc
+    assert (tmp / "drive_podcast" / VIDEO_PUBLICAR_REL / "p2.mp4").read_bytes() == b"\0" * 10
     assert avisos, "al_cambiar no se llamó"
     print("PRUEBA OK ·", len(llamadas), "llamadas a stubs (nube/Estudio/WhatsApp) ·", tmp)
 
