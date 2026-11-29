@@ -2537,5 +2537,224 @@
     },
   });
 
+  // ============================================================ ENCUESTAS
+  // Pieza de la pregunta (post 4:5, historia 9:16 con zona libre para el sticker, enlace 1.91:1) y de resultados (barras).
+  // Los votos se guardan con tools/encuestas.py (salida/encuestas/), que genera estas piezas con render_editor.py.
+  // Sin fotos de personas: solo pregunta, opciones y marca.
+  const ENC_DEF = ["Fantasía clásica", "Terror cósmico", "Ciencia ficción", ""];
+  const ENC_VOTOS = [18, 11, 7, 0];
+  const MARCADOR_OPTS = [["letras", "Letras (A, B, C, D)"], ["numeros", "Números (1, 2, 3, 4)"], ["emoji", "Emoji (campo «Emojis»)"], ["ninguno", "Sin marca"]];
+  const encFields = (conVotos, extra = []) => [f.receta, f.etiqueta(conVotos ? "RESULTADOS" : "ENCUESTA"),
+    { key: "pregunta", label: "Pregunta (corta, termina en ? o .)", type: "textarea", default: "¿Qué género jugamos en la próxima campaña?" },
+    ...[1, 2, 3, 4].flatMap((i) => {
+      const o = { key: `opcion${i}`, label: `Opción ${i}${i > 2 ? " (opcional: vacía = no se dibuja)" : ""}`, type: "text", default: ENC_DEF[i - 1] };
+      return conVotos ? [o, { key: `votos${i}`, label: `Votos de la opción ${i}`, type: "number", default: ENC_VOTOS[i - 1] }] : [o];
+    }),
+    { key: "marcador", label: "Marca de cada opción", type: "select", options: MARCADOR_OPTS, default: "letras" },
+    { key: "emojis", label: "Emojis (uno por opción, separados por coma)", type: "text", default: "🐉, 🐙, 🚀, 🎲" },
+    ...extra, f.usuario];
+  // Opciones no vacías, en orden; la marca (A, B…) sigue la posición entre las que se dibujan
+  function encOpciones(v) {
+    const emojis = splitList(v.emojis).map((e) => e.split(/\s+/)[0]);
+    return [1, 2, 3, 4].map((i) => ({ t: String(v[`opcion${i}`] ?? "").trim(), votos: Math.max(0, Math.round(Number(v[`votos${i}`]) || 0)) }))
+      .filter((o) => o.t)
+      .map((o, k) => ({ ...o, marca: v.marcador === "ninguno" ? "" : v.marcador === "numeros" ? String(k + 1)
+        : v.marcador === "emoji" ? (emojis[k] || "ABCD"[k]) : "ABCD"[k] }));
+  }
+  // Porcentajes enteros que suman 100 (mayor residuo)
+  function encPorcentajes(votos) {
+    const total = votos.reduce((a, b) => a + b, 0);
+    if (!total) return votos.map(() => 0);
+    const exactos = votos.map((x) => (x * 100) / total), base = exactos.map(Math.floor);
+    let falta = 100 - base.reduce((a, b) => a + b, 0);
+    exactos.map((x, i) => [x - base[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (falta > 0) { base[i]++; falta--; } });
+    return base;
+  }
+  // Pregunta como titular: líneas equilibradas, baja de tamaño hasta caber en maxLines y en el alto disponible.
+  // La última línea va destacada; crema sobre turquesa/coral solo si es titular grande (≥ 100 px), si no va en tinta.
+  function encPregunta(v, r, x, top, maxW, alto, max, min, maxLines = 3, centrar = false) {
+    const txt = String(v.pregunta || "").toUpperCase();
+    let s = max, lines;
+    for (;;) {
+      lines = D.wrapBalanced(txt, s, maxW, "cond", 800);
+      if ((lines.length <= maxLines && lines.length * s * 1.08 <= alto) || s <= min) break;
+      s -= 4;
+    }
+    lines = lines.slice(0, maxLines);
+    if (centrar) top += Math.max(0, Math.round((alto - (s * 0.92 + (lines.length - 1) * s * 1.08)) / 2));
+    // Sobre sol el crema no contrasta: la línea destacada va en tinta con sombra coral
+    const sobreSol = r.bg === SUN && r.hl === CREAM;
+    const hl = sobreSol ? INK : r.hl === CREAM && r.bg !== INK && s < 100 ? r.ink : r.hl;
+    const sombra = sobreSol ? CORAL : hl !== r.ink ? r.hlShadow : null;
+    const svg = lines.map((l, i) => {
+      const y = Math.round(top + s * 0.8 + i * s * 1.08), ult = i === lines.length - 1;
+      return D.headline(x, y, l, s, ult ? hl : r.ink, ult ? sombra : null, Math.max(6, Math.round(s * 0.07)));
+    }).join("");
+    return { svg, bottom: Math.round(top + s * 0.8 + (lines.length - 1) * s * 1.08 + s * 0.12), size: s };
+  }
+  const ENC_BADGE = [[SUN, INK], [TEAL, INK], [CORAL, INK], [INK, CREAM]];
+  function encBadge(cx, cy, rad, marca, k) {
+    if (!marca) return "";
+    const [fill, ink] = ENC_BADGE[k % 4];
+    const fs = Math.max(26, Math.round(rad * (/^[A-Z0-9]$/.test(marca) ? 1.25 : 1.1)));
+    return `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${fill}" stroke="${INK}" stroke-width="4"/>
+      <text x="${cx}" y="${Math.round(cy + fs * 0.36)}" text-anchor="middle" class="cond" font-size="${fs}" fill="${ink}">${D.esc(marca)}</text>`;
+  }
+  // Texto de una opción en una o dos líneas centradas en cy; recorta con «…» solo con textos muy largos
+  function encTextoOpcion(x, cy, txt, maxW, h, size, fill = INK) {
+    let s = D.fit(txt, size, maxW, "sans", 700);
+    let lines = [txt];
+    if (s < Math.max(28, size * 0.8)) {
+      s = Math.min(size, Math.floor((h - 12) / 2.3));
+      lines = D.wrap(txt, s, maxW, "sans", 700);
+      if (lines.length > 2) lines = [lines[0], fitClip(lines.slice(1).join(" "), s, s, maxW).text];
+      if (lines.some((l) => D.measure(l, "sans", s, 700) > maxW)) lines = [fitClip(txt, s, s, maxW).text];
+    }
+    const lh = s * 1.18, y0 = cy - ((lines.length - 1) * lh) / 2 + s * 0.36;
+    return `<text class="sans" font-weight="700" font-size="${s}" fill="${fill}">${lines.map((l, i) => `<tspan x="${x}" y="${Math.round(y0 + i * lh)}">${D.esc(l)}</tspan>`).join("")}</text>`;
+  }
+  // Tarjetas de opción (crema con sombra de tinta) repartidas en el alto disponible
+  function encTarjetas(ops, x, top, w, alto, maxH = 124) {
+    const n = Math.max(1, ops.length), gap = n > 3 ? 20 : 26;
+    const ch = Math.min(maxH, Math.floor((alto - gap * (n - 1)) / n)), total = n * ch + (n - 1) * gap;
+    let y = Math.round(top + (alto - total) / 2), out = "";
+    ops.forEach((o, k) => {
+      const rad = Math.round(ch * 0.33);
+      const tx = o.marca ? x + 28 + rad * 2 + 24 : x + 40;
+      out += `<rect x="${x + 8}" y="${y + 8}" width="${w}" height="${ch}" rx="26" fill="${INK}"/>
+        <rect x="${x}" y="${y}" width="${w}" height="${ch}" rx="26" fill="${CREAM}" stroke="${INK}" stroke-width="5"/>
+        ${encBadge(x + 28 + rad, y + ch / 2, rad, o.marca, k)}
+        ${encTextoOpcion(tx, y + ch / 2, o.t, x + w - 36 - tx, ch, n > 3 ? 36 : 40)}`;
+      y += ch + gap;
+    });
+    return out;
+  }
+  const ENC_VARIANTS = [{ opcion3: "", opcion4: "" }, { opcion4: "Otra cosa, la propones tú en los comentarios" }, { marcador: "emoji", receta: "podcast" }, { marcador: "ninguno", receta: "convocatoria" }];
+
+  add({
+    id: "encuesta_post", name: "Encuesta 4:5 (pregunta y opciones)", group: "Encuestas", w: 1080, h: 1350,
+    fields: encFields(false, [{ key: "pie", label: "Pie (dónde se vota)", type: "text", default: "VOTA EN LAS HISTORIAS Y EN EL CANAL." }]),
+    variants: ENC_VARIANTS,
+    render(v) {
+      const r = RECIPES[v.receta] || RECIPES.general, ops = encOpciones(v);
+      const tag = v.etiqueta ? D.pillAuto(64, 186, 50, r.ink === CREAM ? TEAL : INK, r.ink === CREAM ? INK : CREAM, v.etiqueta, 20) : "";
+      const q = encPregunta(v, r, 64, tag ? 262 : 222, 952, tag ? 300 : 340, 128, 60, 3, true);
+      const pie = fitClip(v.pie, 28, 24, 952, "sans", 700, 3);
+      return `${D.background(1080, 1350, r.bg, r.light)}${D.corner(1080, ...r.corner)}${D.header(110, 104, 1, r.ink)}${tag}${q.svg}
+        <path d="M0,640 L1080,580 L1080,618 L0,678 Z" fill="${CREAM}"/>
+        <path d="M0,678 L1080,618 L1080,1160 L0,1205 Z" fill="${r.block}"/><path d="M0,678 L1080,618 L1080,1160 L0,1205 Z" fill="url(#dots)"/>
+        ${D.sparkle(1040, 652, 42, SUN)}${D.sparkle(34, 1168, 30, CREAM)}
+        ${encTarjetas(ops, 64, 690, 944, 452)}
+        <path d="M0,1205 L1080,1160 L1080,1350 L0,1350 Z" fill="${INK}"/><path d="M0,1205 L1080,1160 L1080,1172 L0,1217 Z" fill="${SUN}"/>
+        ${pie.text ? `<text x="540" y="1270" text-anchor="middle" class="sans" font-weight="700" font-size="${pie.size}" fill="${CREAM}" letter-spacing="3">${D.esc(pie.text)}</text>` : ""}
+        <text x="540" y="1316" text-anchor="middle" class="sans" font-weight="700" font-size="28" fill="${SUN}">${D.esc(v.usuario)}</text>`;
+    },
+  });
+
+  add({
+    id: "encuesta_historia", name: "Encuesta historia 9:16 (zona para el sticker)", group: "Encuestas", w: 1080, h: 1920, safe: "story",
+    fields: encFields(false, [{ key: "mostrar_opciones", label: "Mostrar las opciones abajo (además del sticker)", type: "checkbox", default: true },
+      { key: "pie", label: "Frase de cierre (si no se muestran las opciones)", type: "text", default: "TOCA TU RESPUESTA." }]),
+    variants: [...ENC_VARIANTS, { mostrar_opciones: false }],
+    render(v) {
+      const r = RECIPES[v.receta] || RECIPES.general, ops = v.mostrar_opciones ? encOpciones(v) : [];
+      const tag = v.etiqueta ? D.pillAuto(76, 400, 60, r.ink === CREAM ? TEAL : INK, r.ink === CREAM ? INK : CREAM, v.etiqueta, 24) : "";
+      const q = encPregunta(v, r, 72, tag ? 498 : 430, 930, tag ? 330 : 398, 150, 60, 4, true);
+      // Zona libre (sin texto) para pegar el sticker de encuesta de Instagram / WhatsApp
+      const zona = `<g data-guia="1"><rect x="120" y="948" width="840" height="392" rx="44" fill="${CREAM}" fill-opacity="0.3" stroke="${INK}" stroke-width="5" stroke-dasharray="22 16"/></g>`;
+      let abajo = "";
+      if (ops.length) {
+        const cw = 452, ch = 72, filas = Math.ceil(ops.length / 2);
+        abajo = ops.map((o, k) => {
+          const fila = Math.floor(k / 2), sola = k === ops.length - 1 && ops.length % 2 === 1;
+          const x = sola ? 540 - cw / 2 : 76 + (k % 2) * (cw + 24), y = 1440 + fila * (ch + 16) + (filas === 1 ? 44 : 0);
+          const t = fitClip((o.marca ? o.marca + " · " : "") + o.t, 32, 24, cw - 48, "sans", 700);
+          return `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="${ch / 2}" fill="${CREAM}" stroke="${INK}" stroke-width="4"/>
+            <text x="${x + cw / 2}" y="${Math.round(y + ch / 2 + t.size * 0.36)}" text-anchor="middle" class="sans" font-weight="700" font-size="${t.size}" fill="${INK}">${D.esc(t.text)}</text>`;
+        }).join("");
+      } else if (String(v.pie || "").trim()) {
+        abajo = `<text x="540" y="1530" text-anchor="middle" class="cond" font-size="${D.fit(v.pie, 84, 920)}" fill="${SUN}">${D.esc(v.pie)}</text>`;
+      }
+      return `${D.background(1080, 1920, r.bg, r.light)}${D.corner(1080, ...r.corner, 260)}${D.header(132, 300, 1.22, r.ink)}${tag}${q.svg}
+        <path d="M0,900 L1080,840 L1080,880 L0,940 Z" fill="${CREAM}"/>
+        <path d="M0,940 L1080,880 L1080,1360 L0,1420 Z" fill="${r.block}"/><path d="M0,940 L1080,880 L1080,1360 L0,1420 Z" fill="url(#dots)"/>
+        ${zona}${D.sparkle(64, 1010, 56, SUN)}${D.sparkle(1022, 1300, 44, CREAM)}${D.sparkle(1010, 960, 30, INK)}
+        <path d="M0,1420 L1080,1360 L1080,1920 L0,1920 Z" fill="${INK}"/><path d="M0,1420 L1080,1360 L1080,1372 L0,1432 Z" fill="${SUN}"/>
+        ${abajo}${D.pillAuto(540, 1614, 52, SUN, INK, v.usuario, 26, { anchor: "middle" })}`;
+    },
+  });
+
+  add({
+    id: "encuesta_resultado", name: "Resultado de encuesta 4:5 (barras)", group: "Encuestas", w: 1080, h: 1350,
+    fields: encFields(true, [{ key: "redes", label: "Redes donde se votó", type: "text", default: "IG · TG · WA" },
+      { key: "fecha", label: "Fecha (cierre)", type: "text", default: "30 de noviembre" }]),
+    variants: [{ opcion3: "", opcion4: "" }, { opcion4: "Otra cosa", votos4: 4, marcador: "numeros" }, { votos1: 0, votos2: 0, votos3: 0, votos4: 0 },
+      { votos1: 9, votos2: 9, votos3: 2, receta: "podcast" }, { receta: "mesa", marcador: "emoji" }, { receta: "convocatoria" }],
+    render(v) {
+      const r = RECIPES[v.receta] || RECIPES.general, ops = encOpciones(v);
+      const votos = ops.map((o) => o.votos), pct = encPorcentajes(votos), total = votos.reduce((a, b) => a + b, 0), max = Math.max(0, ...votos);
+      const tag = v.etiqueta ? D.pillAuto(64, 186, 50, r.ink === CREAM ? TEAL : INK, r.ink === CREAM ? INK : CREAM, v.etiqueta, 20) : "";
+      const q = encPregunta(v, r, 64, tag ? 258 : 218, 952, tag ? 236 : 276, 104, 56, 3, true);
+      const win = r.bg === SUN ? CORAL : SUN, otro = r.bg === SUN ? TEAL : r.bg;
+      const n = Math.max(1, ops.length), gap = 18, alto = 478;
+      const rowH = Math.min(128, Math.floor((alto - gap * (n - 1)) / n)), totalH = n * rowH + (n - 1) * gap;
+      let y = Math.round(600 + (alto - totalH) / 2), barras = "";
+      ops.forEach((o, k) => {
+        const gana = total > 0 && o.votos === max, bh = Math.max(30, Math.min(52, rowH - 62)), by = y + rowH - bh;
+        const der = `${o.votos} ${o.votos === 1 ? "voto" : "votos"} · ${pct[k]} %`;
+        const derW = D.measure(der, "sans", 30, 700) + 24;
+        const lab = fitClip((o.marca ? o.marca + " · " : "") + o.t, gana ? 34 : 30, 24, 952 - derW, "sans", 700);
+        const fw = pct[k] > 0 ? Math.max(bh, Math.round(944 * pct[k] / 100)) : 0;
+        barras += `<text x="64" y="${by - 16}" class="sans" font-weight="${gana ? 800 : 700}" font-size="${lab.size}" fill="${INK}">${D.esc(lab.text)}</text>
+          <text x="1016" y="${by - 16}" text-anchor="end" class="sans" font-weight="700" font-size="30" fill="${INK}">${D.esc(der)}</text>
+          ${gana ? `<rect x="72" y="${by + 8}" width="944" height="${bh}" rx="${bh / 2}" fill="${INK}"/>` : ""}
+          <rect x="64" y="${by}" width="952" height="${bh}" rx="${bh / 2}" fill="${CREAM}" stroke="${INK}" stroke-width="4"/>
+          ${fw ? `<rect x="68" y="${by + 4}" width="${fw - 8}" height="${bh - 8}" rx="${(bh - 8) / 2}" fill="${gana ? win : otro}"/>` : ""}
+          ${gana ? D.sparkle(Math.min(1000, 64 + fw + 4), by + 2, 40, INK) : ""}`;
+        y += rowH + gap;
+      });
+      const totalTxt = total > 0 ? `${total} ${total === 1 ? "VOTO" : "VOTOS"} EN TOTAL.` : "SIN VOTOS TODAVÍA.";
+      const pieTxt = [String(v.redes || "").trim() && `Redes: ${String(v.redes).trim()}`, String(v.fecha || "").trim()].filter(Boolean).join(" · ");
+      const pieT = fitClip(pieTxt, 26, 22, 560, "sans", 700);
+      const usr = fitClip(v.usuario, 26, 22, 360, "sans", 700);
+      return `${D.background(1080, 1350, r.bg, r.light)}${D.corner(1080, ...r.corner)}${D.header(110, 104, 1, r.ink)}${tag}${q.svg}
+        <path d="M0,540 L1080,480 L1080,518 L0,578 Z" fill="${CREAM}"/>
+        <path d="M0,578 L1080,518 L1080,1100 L0,1150 Z" fill="${r.block}"/><path d="M0,578 L1080,518 L1080,1100 L0,1150 Z" fill="url(#dots)"/>
+        ${D.sparkle(1036, 556, 36, SUN)}${barras}
+        <path d="M0,1150 L1080,1100 L1080,1350 L0,1350 Z" fill="${INK}"/><path d="M0,1150 L1080,1100 L1080,1112 L0,1162 Z" fill="${SUN}"/>
+        <text x="64" y="1250" class="cond" font-size="${D.fit(totalTxt, 72, 952)}" fill="${total > 0 ? CREAM : SUN}">${D.esc(totalTxt)}</text>
+        ${pieT.text ? `<text x="64" y="1302" class="sans" font-weight="700" font-size="${pieT.size}" fill="${CREAM}">${D.esc(pieT.text)}</text>` : ""}
+        ${usr.text ? `<text x="1016" y="1302" text-anchor="end" class="sans" font-weight="700" font-size="${usr.size}" fill="${SUN}">${D.esc(usr.text)}</text>` : ""}`;
+    },
+  });
+
+  add({
+    id: "encuesta_enlace", name: "Encuesta · enlace 1.91:1", group: "Encuestas", w: 1200, h: 630,
+    fields: encFields(false),
+    variants: ENC_VARIANTS,
+    render(v) {
+      const r = RECIPES[v.receta] || RECIPES.general, ops = encOpciones(v);
+      const tag = v.etiqueta ? D.pillAuto(EM, 150, 50, r.ink === CREAM ? TEAL : INK, r.ink === CREAM ? INK : CREAM, String(v.etiqueta), D.fit(String(v.etiqueta), 26, E_COL - 60, "sans", 700, 2)) : "";
+      const top = tag ? 222 : 160, pitch = ops.length > 3 ? 44 : 50;
+      // La pregunta baja de tamaño hasta que pregunta + opciones quepan encima de E_SAFE
+      let s = 84, q;
+      for (;;) {
+        q = encPregunta(v, r, EM, top, E_COL, 999, s, s, 3);
+        if (q.bottom + 22 + ops.length * pitch <= E_SAFE || s <= 44) break;
+        s -= 4;
+      }
+      const filas = ops.map((o, k) => {
+        const cy = q.bottom + 22 + k * pitch + pitch / 2, rad = 21;
+        const tx = o.marca ? EM + rad * 2 + 18 : EM;
+        const t = fitClip(o.t, 30, 24, E_COL - (tx - EM));
+        return `${encBadge(EM + rad, cy, rad, o.marca, k)}<text x="${tx}" y="${Math.round(cy + t.size * 0.36)}" class="sans" font-weight="700" font-size="${t.size}" fill="${r.ink}">${D.esc(t.text)}</text>`;
+      }).join("");
+      return `${enlaceBase(r, v, false)}
+        <ellipse cx="955" cy="500" rx="150" ry="16" fill="${INK}" opacity="0.22"/>
+        ${D.d20(955, 330, 120, -8)}${D.d6(1080, 450, 0.6)}${D.sparkle(840, 190, 46, r.block === SUN ? CREAM : SUN)}${D.sparkle(1110, 230, 32, CREAM)}
+        ${tag}${q.svg}${filas}${usuarioEnlace(v)}`;
+    },
+  });
+
   window.TPDTemplates = templates;
 })();

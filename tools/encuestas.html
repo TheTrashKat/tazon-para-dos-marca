@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuestas · Tazón para Dos</title>
+<style>
+  :root { --ink:#28203B; --teal:#55C4BF; --coral:#EA6077; --sun:#F8CB67; --cream:#F7F2E8; --paper:#FFFDF8; --muted:#665F68; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Barlow", system-ui, sans-serif; background: var(--cream); color: var(--ink); }
+  header { background: var(--ink); color: var(--cream); padding: 18px 28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  header h1 { margin:0; font-family: "Barlow Condensed", sans-serif; font-weight:800; font-size:30px; letter-spacing:.02em; text-transform:uppercase; }
+  header a { color: var(--sun); font-weight:700; margin-left:14px; }
+  main { padding: 24px 28px; max-width: 1200px; margin: 0 auto; }
+  .panel { background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; box-shadow: 6px 6px 0 var(--ink); }
+  .panel h2 { margin:0 0 10px; font-family:"Barlow Condensed",sans-serif; font-weight:800; text-transform:uppercase; font-size:22px; }
+  .fila { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  label { font-size:13px; text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  input, select, textarea { font: inherit; padding: 7px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); }
+  input.num { width: 76px; text-align:right; }
+  button { font: inherit; font-weight:700; padding: 7px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--sun); color: var(--ink); cursor: pointer; }
+  button.sec { background: var(--paper); }
+  button.ok { background: var(--teal); }
+  button.no { background: var(--coral); color: var(--ink); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .estado { display:inline-block; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; border:2px solid var(--ink); border-radius:999px; padding:2px 10px; }
+  .estado.borrador { background: var(--paper); } .estado.abierta { background: var(--teal); } .estado.cerrada { background: var(--sun); }
+  .aviso { font-size:14px; color: var(--muted); margin:6px 0; }
+  .alerta { background: var(--sun); border:2px solid var(--ink); border-radius:10px; padding:8px 12px; font-weight:600; margin:8px 0; }
+  table { border-collapse: collapse; width:100%; margin:10px 0; font-size:15px; }
+  th, td { border-bottom: 1px solid rgba(40,32,59,.2); padding:6px 8px; text-align:left; vertical-align: middle; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+  td.red { font-weight:700; white-space:nowrap; }
+  .chip { display:inline-block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; border:2px solid var(--ink); border-radius:999px; padding:1px 8px; margin-left:6px; }
+  .chip.auto { background: var(--teal); } .chip.manual { background: var(--paper); }
+  .barras { margin:10px 0 4px; }
+  .barra { margin:8px 0; }
+  .barra .txt { display:flex; justify-content:space-between; font-weight:700; font-size:15px; }
+  .barra .pista { height:22px; border:2px solid var(--ink); border-radius:999px; background: var(--cream); overflow:hidden; }
+  .barra .lleno { height:100%; background: var(--teal); border-radius:999px; }
+  .barra.gana .lleno { background: var(--sun); }
+  .piezas { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+  .piezas figure { margin:0; width:180px; }
+  .piezas img { width:100%; border:2px solid var(--ink); border-radius:10px; display:block; background:#ddd; }
+  .piezas figcaption { font-size:12px; text-transform:uppercase; letter-spacing:.08em; font-weight:700; margin-top:4px; }
+  details { margin-top:8px; } summary { cursor:pointer; font-weight:700; }
+  .opciones input { width: 100%; max-width: 380px; margin:3px 0; }
+  #msg { position: fixed; bottom: 18px; right: 18px; background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 10px; display:none; max-width: 60ch; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Encuestas · Tazón para Dos</h1>
+  <nav><a href="/">← Publicaciones</a><a href="/api/encuestas/csv">⬇ Descargar CSV (historial)</a></nav>
+</header>
+<main>
+  <section class="panel">
+    <h2>Nueva encuesta</h2>
+    <div class="fila"><label for="pregunta">Pregunta</label>
+      <input id="pregunta" maxlength="300" style="flex:1;min-width:280px" placeholder="¿Qué género jugamos en la próxima campaña?"></div>
+    <div class="opciones" style="margin-top:8px">
+      <label>Opciones (2 a 4, hasta 100 caracteres)</label><br>
+      <input class="op" maxlength="100" placeholder="Opción A"><br>
+      <input class="op" maxlength="100" placeholder="Opción B"><br>
+      <input class="op" maxlength="100" placeholder="Opción C (opcional)"><br>
+      <input class="op" maxlength="100" placeholder="Opción D (opcional)">
+    </div>
+    <div class="fila" style="margin-top:8px">
+      <label for="cierra">Cierra</label><input id="cierra" type="datetime-local">
+      <label for="receta">Color</label>
+      <select id="receta"><option value="general">General / Rol (turquesa)</option><option value="mesa">Juegos de mesa (coral)</option>
+        <option value="convocatoria">Convocatoria (sol)</option><option value="podcast">Podcast (tinta)</option></select>
+    </div>
+    <div class="fila" id="redesNueva" style="margin-top:8px"></div>
+    <div class="fila" style="margin-top:10px"><button id="crear" class="ok">Crear borrador</button></div>
+    <p class="aviso">Las encuestas no llevan fotos de personas: las piezas solo tienen la pregunta, las opciones y la marca.</p>
+    <p class="aviso" id="avisoNube"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Cómo se vota en cada red</h2>
+    <table id="comoRedes"></table>
+  </section>
+
+  <div id="lista"></div>
+</main>
+<div id="msg"></div>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let DATOS = { encuestas: [], redes: {}, nube: false };
+
+function msg(t, ms = 4500) { const m = $("#msg"); m.textContent = t; m.style.display = "block"; clearTimeout(msg.t); msg.t = setTimeout(() => (m.style.display = "none"), ms); }
+async function api(accion, cuerpo) {
+  const r = await fetch("/api/encuestas/" + accion, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+  const j = await r.json().catch(() => ({ error: "respuesta no válida" }));
+  if (j.error) throw new Error(j.error);
+  (j.avisos || []).forEach((a) => msg(a, 8000));
+  return j;
+}
+async function cargar() {
+  DATOS = await (await fetch("/api/encuestas")).json();
+  pintar();
+}
+
+function pintar() {
+  const redes = DATOS.redes;
+  $("#redesNueva").innerHTML = "<label>Redes</label>" + Object.entries(redes).map(([k, r]) =>
+    `<label style="text-transform:none;letter-spacing:0;font-weight:600"><input type="checkbox" class="redN" value="${k}" checked> ${esc(r.nombre)}</label>`).join("");
+  $("#avisoNube").innerHTML = DATOS.nube
+    ? "Telegram se llena solo: al abrir la encuesta el Apps Script la manda a los chats de Telegram, y al cerrarla trae los votos."
+    : "<b>La nube no está configurada</b> (Publicaciones → Cola → Ajustes: URL del Apps Script y clave). Telegram queda en modo manual: haz la encuesta allí con 📎 → Encuesta y anota los votos.";
+  $("#comoRedes").innerHTML = "<tr><th>Red</th><th>Cómo</th></tr>" + Object.values(redes).map((r) =>
+    `<tr><td class="red">${esc(r.nombre)} <span class="chip ${r.auto && DATOS.nube ? "auto" : "manual"}">${r.auto && DATOS.nube ? "se llena sola" : "a mano"}</span></td><td>${esc(r.como)}</td></tr>`).join("");
+  $("#lista").innerHTML = DATOS.encuestas.length ? DATOS.encuestas.map(tarjeta).join("") : `<section class="panel"><p class="aviso">Todavía no hay encuestas.</p></section>`;
+}
+
+function tarjeta(e) {
+  const t = e.totales, letras = "ABCD";
+  const barras = e.opciones.map((op, i) => `<div class="barra ${t.ganadoras.includes(i) ? "gana" : ""}">
+      <div class="txt"><span>${letras[i]} · ${esc(op)}</span><span>${t.votos[i]} ${t.votos[i] === 1 ? "voto" : "votos"} · ${t.pct[i]} %</span></div>
+      <div class="pista"><div class="lleno" style="width:${t.pct[i]}%"></div></div></div>`).join("");
+  const filas = Object.entries(e.redes).map(([red, r]) => {
+    const info = DATOS.redes[red] || { nombre: red };
+    const auto = r.fuente === "auto";
+    const casillas = e.opciones.map((_, i) => `<td><input class="num" type="number" min="0" data-red="${red}" data-i="${i}" value="${(r.votos || [])[i] ?? 0}" ${auto || e.estado === "borrador" ? "disabled" : ""}></td>`).join("");
+    return `<tr><td class="red">${esc(info.nombre)} <span class="chip ${auto ? "auto" : "manual"}">${auto ? "automática" : "manual"}</span></td>${casillas}
+      <td><b>${t.por_red[red] ?? 0}</b></td>
+      <td><input data-nota="${red}" value="${esc(r.nota || "")}" placeholder="nota" ${auto || e.estado === "borrador" ? "disabled" : ""} style="width:100%;min-width:140px"></td>
+      <td>${auto || e.estado === "borrador" ? `<span class="muted">${esc(r.actualizado ? r.actualizado.slice(0, 16).replace("T", " ") : "")}</span>` : `<button class="sec" data-guardar="${red}">Guardar</button>`}</td></tr>`;
+  }).join("");
+  const piezas = Object.entries(e.piezas).filter(([, ok]) => ok).map(([f]) =>
+    `<figure><a href="/api/encuestas/pieza/${e.id}/${f}.png?t=${Date.now()}" target="_blank"><img src="/api/encuestas/pieza/${e.id}/${f}.png?t=${Date.now()}" alt="${f}"></a><figcaption>${f}</figcaption></figure>`).join("");
+  return `<section class="panel" data-id="${e.id}">
+    <h2>${esc(e.pregunta)} <span class="estado ${e.estado}">${e.estado}</span></h2>
+    <p class="aviso">${esc(e.id)} · creada ${esc(e.creada.slice(0, 16).replace("T", " "))}${e.cierra ? " · cierra " + esc(e.cierra.slice(0, 16).replace("T", " ")) : ""}${e.cerrada ? " · cerrada " + esc(e.cerrada.slice(0, 16).replace("T", " ")) : ""}</p>
+    <div class="barras">${barras}<p><b>${t.total ? t.total + " votos en total" : "Sin votos todavía."}</b></p></div>
+    ${e.estado === "borrador" ? `<p class="alerta">Borrador: genera las piezas, publícalas y pulsa «Abrir» cuando la encuesta salga (eso crea la de Telegram).</p>` : ""}
+    <table><tr><th>Red</th>${e.opciones.map((_, i) => `<th>${letras[i]}</th>`).join("")}<th>Total</th><th>Nota</th><th></th></tr>${filas}</table>
+    <div class="fila">
+      ${e.estado === "borrador" ? `<button class="ok" data-accion="abrir">Abrir</button>` : ""}
+      ${e.estado === "abierta" ? `<button data-accion="sincronizar" class="sec">Traer votos de Telegram</button><button class="no" data-accion="cerrar">Cerrar</button>` : ""}
+      <button data-piezas="post,historia">Generar post e historia</button>
+      <button data-piezas="enlace" class="sec">Generar enlace 1.91:1</button>
+      <button data-piezas="resultado" class="ok">Generar resultado</button>
+      <button data-cola="post" class="sec">Mandar post a Publicaciones</button>
+      <button data-cola="resultado" class="sec">Mandar resultado a Publicaciones</button>
+      ${e.estado !== "abierta" ? `<button data-accion="borrar" class="sec">Borrar</button>` : ""}
+    </div>
+    <div class="piezas">${piezas}</div>
+  </section>`;
+}
+
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const sec = b.closest("section[data-id]"), id = sec && sec.dataset.id;
+  try {
+    b.disabled = true;
+    if (b.id === "crear") {
+      const opciones = [...document.querySelectorAll(".op")].map((i) => i.value.trim()).filter(Boolean);
+      const redes = [...document.querySelectorAll(".redN:checked")].map((i) => i.value);
+      await api("nueva", { pregunta: $("#pregunta").value, opciones, redes, cierra: $("#cierra").value, receta: $("#receta").value });
+      $("#pregunta").value = ""; document.querySelectorAll(".op").forEach((i) => (i.value = ""));
+      msg("Borrador creado.");
+    } else if (b.dataset.guardar) {
+      const red = b.dataset.guardar;
+      const votos = [...sec.querySelectorAll(`input[data-red="${red}"]`)].map((i) => i.value || 0);
+      await api("votos", { id, red, votos, nota: sec.querySelector(`input[data-nota="${red}"]`).value });
+      msg("Votos guardados.");
+    } else if (b.dataset.accion) {
+      const a = b.dataset.accion;
+      if (a === "borrar" && !confirm("¿Borrar esta encuesta del registro?")) return;
+      let cuerpo = { id };
+      if (a === "cerrar") {
+        try { await api("cerrar", cuerpo); }
+        catch (err) {
+          if (!confirm(`No se pudo cerrar en Telegram: ${err.message}\n\n¿Cerrar sin Telegram? (la cierras allá a mano y anotas sus votos)`)) throw err;
+          await api("cerrar", { id, sin_telegram: true });
+        }
+      } else await api(a, cuerpo);
+      msg(a === "abrir" ? "Encuesta abierta." : a === "cerrar" ? "Encuesta cerrada." : "Listo.");
+    } else if (b.dataset.piezas) {
+      msg("Generando piezas… (tarda unos segundos)", 20000);
+      await api("piezas", { id, formatos: b.dataset.piezas.split(",") });
+      msg("Piezas listas.");
+    } else if (b.dataset.cola) {
+      const j = await api("a_publicaciones", { id, formato: b.dataset.cola });
+      msg(`Quedó en Publicaciones para aprobar (${j.pieza}).`);
+    }
+    await cargar();
+  } catch (err) { msg("Error: " + err.message, 9000); }
+  finally { b.disabled = false; }
+});
+cargar().catch((e) => msg("No pude cargar: " + e.message, 9000));
+</script>
+</body>
+</html>

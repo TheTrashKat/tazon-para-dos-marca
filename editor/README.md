@@ -82,6 +82,10 @@ Un editor web para hacer publicaciones sin saber diseño. Eliges la plantilla, c
 | `partida_enlace` | Partida de rol para post con enlace (Facebook, Telegram): mismos campos + `enlace` (URL, se muestra corta abajo) | 1200 × 630 |
 | `podcast_enlace` | Podcast para post con enlace (campos de `podcast_cuadrado`) | 1200 × 630 |
 | `evento_enlace` | Evento semanal para post con enlace (campos de `evento_vertical`) | 1200 × 630 |
+| `encuesta_post` | Encuesta: pregunta y de 2 a 4 opciones (`opcion1`…`opcion4`; las vacías no se dibujan) con letra, número o emoji | 1080 × 1350 |
+| `encuesta_historia` | Encuesta en historia: pregunta arriba y zona libre para pegar el sticker de encuesta; opciones abajo (opcional) | 1080 × 1920 |
+| `encuesta_enlace` | Encuesta para post con enlace (Facebook, Telegram) | 1200 × 630 |
+| `encuesta_resultado` | Resultado de encuesta: barras con % y votos (`votos1`…`votos4`), ganadora resaltada, total, redes y fecha | 1080 × 1350 |
 | `mesas_rol_post` / `_historia` | Resumen de hasta 3 mesas de rol por imagen (rotación y editor de mesas) | 1080 × 1350 / 1080 × 1920 |
 | `ludoteca_post` / `_historia` | Ludoteca familiar: hasta 4 juegos | 1080 × 1350 / 1080 × 1920 |
 
@@ -96,6 +100,16 @@ Un editor web para hacer publicaciones sin saber diseño. Eliges la plantilla, c
 **Transparentes:** las plantillas de capas para video se ven sobre un fondo de cuadros y el PNG se descarga con transparencia.
 
 Los campos de cada plantilla están en `fields`, dentro de [`templates.js`](templates.js). Para ver la lista de plantillas desde la terminal: `python -I tools/render_editor.py --list`.
+
+## Encuestas
+
+Grupo «Encuestas» del editor y tipo `encuesta` del registro (`brand/publicaciones.json`).
+
+- **Pregunta:** `encuesta_post` (4:5) para el feed y `encuesta_historia` (9:16) para la historia. La historia deja un recuadro punteado vacío en el centro: ahí va el sticker de encuesta de Instagram o del estado de WhatsApp. No pongas texto encima.
+- **Resultado:** `encuesta_resultado` (4:5). Dibuja las barras con los votos de `votos1`…`votos4`, resalta la ganadora en sol y muestra el total, las redes y la fecha. Con 0 votos dice «Sin votos todavía.».
+- **Registro de votos:** `python -I tools/encuestas.py` (o la página `/encuestas` de Publicaciones). Guarda la pregunta y los votos de cada red en `salida/encuestas/encuestas.json` y genera las piezas con `render_editor.py`. `encuestas.py csv` exporta el historial.
+- Las encuestas no llevan fotos de personas.
+- Cómo hacer la encuesta en cada red y anotar los votos: [`tools/LEEME_encuestas.md`](../tools/LEEME_encuestas.md).
 
 ## Generar imágenes sin abrir el navegador (IA y automatización)
 

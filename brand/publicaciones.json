@@ -43,10 +43,11 @@
       "video": "reel",
       "rutas": [
         "api",
-        "navegador"
+        "navegador",
+        "compartir"
       ],
       "ruta_por_defecto": "api",
-      "nota": "api = Graph API desde el Apps Script (imagen y Reel). navegador = bot de Business Suite del Estudio TikTok. Se elige por publicación."
+      "nota": "api = Graph API desde el Apps Script (imagen y Reel). navegador = bot de Business Suite del Estudio TikTok. Se elige por publicación. compartir = historias y grupos/eventos de Facebook (a mano, sin bot)."
     },
     "instagram": {
       "formatos": [
@@ -56,10 +57,11 @@
       "video": "reel",
       "mime": "image/jpeg",
       "rutas": [
-        "api"
+        "api",
+        "compartir"
       ],
       "ruta_por_defecto": "api",
-      "nota": "Solo JPEG. Sin enlaces clicables en el texto."
+      "nota": "Solo JPEG. Sin enlaces clicables en el texto. compartir = historias 9:16 (la nube aún no publica historias sueltas): queda «listo para compartir» en la cola."
     },
     "telegram": {
       "formatos": [
@@ -154,7 +156,9 @@
         "facebook",
         "instagram",
         "telegram",
-        "whatsapp_grupo"
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
       ]
     },
     "ludoteca": {
@@ -164,7 +168,9 @@
         "facebook",
         "instagram",
         "telegram",
-        "whatsapp_grupo"
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
       ]
     },
     "episodio": {
@@ -177,7 +183,8 @@
         "instagram",
         "telegram",
         "whatsapp_grupo",
-        "whatsapp_canal"
+        "whatsapp_canal",
+        "whatsapp_estado"
       ]
     },
     "clip": {
@@ -216,7 +223,9 @@
         "facebook",
         "instagram",
         "telegram",
-        "whatsapp_grupo"
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
       ],
       "comparada": "foto_comparada",
       "portada_video": "video_portada",
@@ -239,6 +248,47 @@
           "video_vertical"
         ]
       }
+    },
+    "convocatoria": {
+      "nota": "Convocatoria de historias para el podcast (planificador).",
+      "post": "convocatoria_cuadrado",
+      "historia": "convocatoria_historia",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
+      ]
+    },
+    "marca": {
+      "nota": "Piezas de marca del planificador: cita, gracias, encuesta, pregunta, evergreen educativo (tu primera partida…).",
+      "post": "post_general",
+      "historia": "historia_general",
+      "redes": [
+        "facebook",
+        "instagram",
+        "telegram",
+        "whatsapp_grupo",
+        "whatsapp_canal",
+        "whatsapp_estado"
+      ]
+    },
+    "encuesta": {
+      "nota": "Encuesta en redes: la pregunta (post 4:5, historia 9:16 con zona libre para el sticker de encuesta, enlace 1.91:1) y la pieza de resultados con barras. Los votos de todas las redes se anotan en tools/encuestas.py (salida/encuestas/); Telegram se crea y cierra solo (sendPoll / stopPoll en el Apps Script). Sin fotos de personas.",
+      "post": "encuesta_post",
+      "historia": "encuesta_historia",
+      "enlace": "encuesta_enlace",
+      "resultado": "encuesta_resultado",
+      "redes": [
+        "instagram",
+        "facebook",
+        "telegram",
+        "whatsapp_canal",
+        "whatsapp_grupo",
+        "whatsapp_estado"
+      ]
     }
   }
 }

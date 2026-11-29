@@ -15,6 +15,8 @@ Reglas: sin consentimiento confirmado no se aprueba una pieza que lo pide; edita
 cola lo que aún no salió). El estado por red se copia a la pieza («envios») y a la BD de procesos (datos/bd_enganches.py).
 Los botones «Publicar en WhatsApp / Facebook» de cada pieza siguen para envíos sueltos y ensayos.
 Mesas: /mesas → publicaciones/mesas/mesas.json (fuera de git: tiene teléfonos de jugadores).
+Planificador semanal: /planificador (tools/planificador.py + planificador.json): propone la semana para todas las redes,
+se aprueba completa y la agenda en esta cola y en el calendario del Estudio TikTok. Propone solo cada domingo 18:00.
 """
 import base64, datetime as dt, json, pathlib, re, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -361,6 +363,11 @@ def motivo_no_aprobable(p):
         return "se está volviendo a generar: espera la vista previa"
     if p.get("edicion_pendiente"):
         return "tiene ediciones sin generar: pulsa «Volver a generar» y revisa la vista previa"
+    if p.get("datos_pendientes"):            # planificador: lo que no se sabe queda [PENDIENTE] y bloquea esta pieza
+        return "faltan datos: " + ", ".join(map(str, p["datos_pendientes"])) + " (complétalos en /planificador → Datos)"
+    txt = OUT / f"{p.get('id')}.txt"
+    if txt.exists() and "[PENDIENTE" in txt.read_text(encoding="utf-8"):
+        return "el texto tiene [PENDIENTE]: complétalo antes de aprobar"
     return ""
 
 
@@ -671,6 +678,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         ruta = self.path.split("?")[0]
+        if ruta.startswith(("/planificador", "/api/planificador")):
+            import planificador as PL
+            if PL.http_get(self, ruta):
+                return
+        if ruta.startswith(("/encuestas", "/api/encuestas")):
+            import encuestas as ENC
+            if ENC.http_get(self, ruta):
+                return
         if ruta in ("/", "/mesas"):
             datos = (PAGINA if ruta == "/" else PAGINA_MESAS).read_bytes()
             self.send_response(200)
@@ -737,6 +752,12 @@ class Handler(BaseHTTPRequestHandler):
         cuerpo = json.loads(self.rfile.read(largo) or b"{}")
         ruta = self.path
         try:
+            if ruta.startswith("/api/planificador/"):
+                import planificador as PL
+                return self._json(PL.http_post(ruta, cuerpo))
+            if ruta.startswith("/api/encuestas/"):
+                import encuestas as ENC
+                return self._json(ENC.http_post(ruta, cuerpo))
             if ruta == "/api/pieza":
                 estado = cuerpo.get("estado")
                 if estado is not None and estado not in ESTADOS:
@@ -891,9 +912,14 @@ def main():
     ap.add_argument("--puerto", type=int, default=PUERTO)
     ap.add_argument("--salida", help="carpeta de piezas (por defecto salida/rotacion); la cola queda en <salida>/../cola")
     ap.add_argument("--sin-trabajador", action="store_true", help="no arranca el hilo de la cola (pruebas)")
+    ap.add_argument("--sin-planificador-auto", action="store_true", help="no propone sola la semana los domingos (pruebas)")
     a = ap.parse_args()
     configurar(a.salida)
     iniciar_cola(hilo=not a.sin_trabajador)
+    import planificador as PL
+    PL.enlazar(sys.modules[__name__])        # corre como __main__: el planificador usa ESTE módulo (con su cola)
+    if not a.sin_planificador_auto:
+        PL.iniciar_auto()
     print(f"Publicaciones: http://127.0.0.1:{a.puerto}  ·  piezas {OUT}  ·  cola {COLA.dir}  (Ctrl+C para detener)")
     ThreadingHTTPServer(("127.0.0.1", a.puerto), Handler).serve_forever()
 

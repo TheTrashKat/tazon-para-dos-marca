@@ -64,6 +64,18 @@ def rutas_de(red):
         return ["api"], "api"
 
 
+def rel_video_clip(trabajo, drive_podcast):
+    """video_rel de un clip del Estudio: drive_rel de drive_video.json o, si no está (el Estudio solo guarda «mp4»),
+    la ruta de ese MP4 relativa a la carpeta del podcast en Drive. "" si el clip no está en Drive."""
+    dv = _leer(pathlib.Path(trabajo) / "drive_video.json", {}) or {}
+    if dv.get("drive_rel"):
+        return dv["drive_rel"]
+    try:
+        return pathlib.PureWindowsPath(dv["mp4"]).relative_to(pathlib.PureWindowsPath(str(drive_podcast))).as_posix()
+    except (KeyError, ValueError, TypeError):
+        return ""
+
+
 def red_cola(nombre):
     return DEL_REGISTRO.get(nombre, nombre)
 ESPERA_NUBE_MIN = 60     # si la nube no ha hecho nada 60 min después de la hora, se avisa (y FB puede ir por respaldo)
@@ -635,8 +647,7 @@ class Cola:
         return rel
 
     def _video_rel(self, f):
-        dv = _leer(self.trabajos_tt / f["ref"] / "drive_video.json", {}) or {}
-        return dv.get("drive_rel") or ""
+        return rel_video_clip(self.trabajos_tt / f["ref"], self.drive_podcast)
 
     def _sin_nube(self, c, f, motivo):
         """La nube no puede: Facebook va por el respaldo (si se permite); lo demás queda fallido con el motivo."""

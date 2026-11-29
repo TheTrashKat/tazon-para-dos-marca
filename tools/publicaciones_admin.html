@@ -37,6 +37,8 @@
 <body>
 <header>
   <h1>Publicaciones · Tazón para Dos</h1>
+  <a href="/planificador" style="color:var(--sun);font-weight:700">📅 Planificador semanal</a>
+  <a href="/encuestas" style="color:var(--sun);font-weight:700">📊 Encuestas</a>
   <span id="resumen">Cargando…</span>
 </header>
 <main>
@@ -326,6 +328,17 @@ async function cargar() {
   const lista = document.getElementById("lista");
   if (!d.piezas.length) { lista.innerHTML = `<section class="panel"><p>No hay piezas en la cola. Se generan solas según la configuración.</p></section>`; return; }
   lista.innerHTML = d.piezas.map(htmlPieza).join("");
+  irAPieza();
+}
+// /#pieza=<id> (desde el planificador): lleva a esa pieza una vez
+function irAPieza() {
+  const m = location.hash.match(/^#pieza=(.+)$/);
+  if (!m) return;
+  const sec = document.querySelector(`.pieza[data-id="${CSS.escape(decodeURIComponent(m[1]))}"]`);
+  if (!sec) return;
+  history.replaceState(null, "", location.pathname);
+  sec.scrollIntoView({ block: "start" });
+  sec.style.outline = "4px solid #EA6077";
 }
 
 // ---------- Vista de aprobación: una pieza = vista previa + avisos + consentimiento + edición + redes (un estado por red)

@@ -1,0 +1,159 @@
+{
+  "_que_es": "Parrilla semanal del planificador (tools/planificador.py). Horas de Bogotá (UTC-5). Cada hueco = día + hora + canal + contenido (con respaldo «si_no»). La edita el coordinador; el código no tiene horas fijas. Fuente de la parrilla «intenso»: investigación de exposición (29-11-2026).",
+  "zona": "America/Bogota",
+  "parrilla_por_defecto": "intenso",
+  "auto": {"activo": true, "dia": "dom", "hora": "18:00", "_nota": "cada domingo a esta hora propone la semana siguiente (hilo del servidor de Publicaciones); nunca aprueba"},
+  "minima_viable": {"auto": true, "clips_disponibles_menos_de": 6, "_nota": "si hay menos clips sin usar que esto (y no hay mesas ni material aprobado) se usa la parrilla «minima»"},
+  "reserva": {"clips": 10, "carruseles_evergreen": 6},
+  "web": "https://tazon-para-dos.online/",
+  "src_por_red": {"instagram": "ig", "facebook": "fb", "tiktok": "tt", "whatsapp_grupo": "wa", "whatsapp_canal": "wa", "whatsapp_estado": "wa", "telegram": "tg"},
+  "hashtags": {
+    "max": 5,
+    "locales": ["#RolBogota", "#JuegosDeMesaBogota", "#Engativa", "#PlanesBogota", "#BogotaLGBTI"],
+    "nicho": ["#JuegosDeRol", "#RolEnEspañol", "#DnDEnEspañol", "#PodcastDeRol", "#ActualPlay", "#TTRPG"],
+    "serie": ["#TazónParaDos"]
+  },
+  "cta_clip": "Episodio completo en Spotify: Tazón para Dos.",
+  "canales": {
+    "difusion":   {"nombre": "Canal WA + Telegram", "formato": "post", "redes": {"whatsapp_canal": "compartir", "telegram": "api"}},
+    "feed":       {"nombre": "Carrusel / post IG→FB", "formato": "post", "redes": {"instagram": "api", "facebook": "api"}},
+    "reel":       {"nombre": "Reel IG→FB", "formato": "video", "redes": {"instagram": "api", "facebook": "api"}},
+    "tiktok":     {"nombre": "TikTok (Estudio)", "formato": "tiktok", "redes": {"tiktok": "estudio"}},
+    "historias":  {"nombre": "Historias IG/FB + estado WA", "formato": "historia", "redes": {"instagram": "compartir", "facebook": "compartir", "whatsapp_estado": "compartir"}},
+    "grupo_wa":   {"nombre": "Grupo WhatsApp", "formato": "post", "redes": {"whatsapp_grupo": "navegador"}},
+    "fb_compartir": {"nombre": "FB grupos / evento (a mano)", "formato": "post", "redes": {"facebook": "compartir"}},
+    "manual":     {"nombre": "A mano", "formato": "manual", "redes": {}}
+  },
+  "_nota_canales": "Rutas: api = nube (Apps Script), navegador = bot local, compartir = queda «listo para compartir» en la cola (historias IG/FB: la nube aún no publica historias sueltas), estudio = calendario del Estudio TikTok (:8778). formato video = clip del Estudio como Reel por la cola (video_rel).",
+  "categorias": {"clip": "clips", "convocatoria": "convocatoria", "comunidad": "comunidad", "educativo": "educativo", "detras": "detras", "interaccion": "interaccion"},
+  "mezcla_objetivo": {"clips": 30, "convocatoria": 20, "comunidad": 15, "educativo": 15, "detras": 10, "interaccion": 10},
+  "parrillas": {
+    "intenso": [
+      {"dia": "lun", "hora": "07:00", "canal": "difusion", "contenido": "agenda"},
+      {"dia": "lun", "hora": "10:00", "canal": "historias", "contenido": "encuesta", "tema": "que_jugamos"},
+      {"dia": "lun", "hora": "12:30", "canal": "tiktok", "contenido": "clip", "filtro": {"seccion": "entremes", "max_s": 25}},
+      {"dia": "lun", "hora": "13:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "lun", "hora": "17:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "lun", "hora": "19:00", "canal": "reel", "contenido": "cronica", "si_no": "clip"},
+      {"dia": "lun", "hora": "19:15", "canal": "tiktok", "contenido": "clip", "mismo_que": "lun 19:00"},
+
+      {"dia": "mar", "hora": "09:00", "canal": "feed", "contenido": "mesa_nueva", "si_no": "sabado", "carrusel": true},
+      {"dia": "mar", "hora": "10:00", "canal": "historias", "contenido": "inscripcion"},
+      {"dia": "mar", "hora": "12:30", "canal": "fb_compartir", "contenido": "fb_grupos"},
+      {"dia": "mar", "hora": "13:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "mar", "hora": "17:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "mar", "hora": "19:00", "canal": "tiktok", "contenido": "clip", "filtro": {"seccion": "mesa_principal"}},
+      {"dia": "mar", "hora": "21:00", "canal": "tiktok", "contenido": "evergreen_video", "tema": "primera_partida", "si_no": "clip"},
+
+      {"dia": "mie", "hora": "07:00", "canal": "difusion", "contenido": "encuesta", "tema": "tematica"},
+      {"dia": "mie", "hora": "10:00", "canal": "historias", "contenido": "pregunta", "tema": "que_te_frena"},
+      {"dia": "mie", "hora": "12:00", "canal": "manual", "contenido": "reel_prueba", "nota": "Reel de prueba (Trial) en Instagram: se publica a mano desde la app"},
+      {"dia": "mie", "hora": "12:00", "canal": "grupo_wa", "contenido": "agenda"},
+      {"dia": "mie", "hora": "17:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "mie", "hora": "18:00", "canal": "reel", "contenido": "clip", "filtro": {"seccion": "mesa_principal"}},
+      {"dia": "mie", "hora": "19:00", "canal": "tiktok", "contenido": "quien_dirige", "si_no": "clip"},
+
+      {"dia": "jue", "hora": "09:00", "canal": "feed", "contenido": "carrusel_evergreen", "carrusel": true, "collab": false},
+      {"dia": "jue", "hora": "10:00", "canal": "historias", "contenido": "cuenta_regresiva"},
+      {"dia": "jue", "hora": "12:30", "canal": "tiktok", "contenido": "clip", "filtro": {"seccion": "entremes", "max_s": 25}},
+      {"dia": "jue", "hora": "13:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "jue", "hora": "19:00", "canal": "reel", "contenido": "detras", "si_no": "clip"},
+      {"dia": "jue", "hora": "19:15", "canal": "tiktok", "contenido": "clip", "mismo_que": "jue 19:00"},
+
+      {"dia": "vie", "hora": "07:00", "canal": "difusion", "contenido": "recordatorio", "redes_extra": {"whatsapp_grupo": "navegador"}},
+      {"dia": "vie", "hora": "12:30", "canal": "fb_compartir", "contenido": "fb_evento"},
+      {"dia": "vie", "hora": "13:00", "canal": "historias", "contenido": "relleno_historia"},
+      {"dia": "vie", "hora": "19:00", "canal": "tiktok", "contenido": "clip", "filtro": {"seccion": "postre"}},
+      {"dia": "vie", "hora": "20:00", "canal": "historias", "contenido": "cupos", "opcional": true},
+
+      {"dia": "sab", "hora": "09:00", "canal": "historias", "contenido": "hoy_juegos"},
+      {"dia": "sab", "hora": "19:30", "canal": "manual", "contenido": "historias_salida", "nota": "Historias resumen al salir (19:00–20:00), sin ubicación en vivo"},
+
+      {"dia": "dom", "hora": "09:00", "canal": "tiktok", "contenido": "mejor_clip"},
+      {"dia": "dom", "hora": "13:00", "canal": "tiktok", "contenido": "evergreen_video", "si_no": "clip"},
+      {"dia": "dom", "hora": "18:00", "canal": "feed", "contenido": "cronica", "si_no": "carrusel_evergreen", "carrusel": true},
+      {"dia": "dom", "hora": "19:00", "canal": "difusion", "contenido": "gracias"}
+    ],
+    "minima": [
+      {"dia": "lun", "hora": "07:00", "canal": "difusion", "contenido": "agenda", "redes_extra": {"whatsapp_estado": "compartir"}},
+      {"dia": "mar", "hora": "09:00", "canal": "feed", "contenido": "mesa_nueva", "si_no": "sabado", "carrusel": true},
+      {"dia": "mie", "hora": "18:00", "canal": "reel", "contenido": "clip"},
+      {"dia": "mie", "hora": "19:00", "canal": "tiktok", "contenido": "clip", "mismo_que": "mie 18:00"},
+      {"dia": "jue", "hora": "19:00", "canal": "tiktok", "contenido": "evergreen_video", "si_no": "clip"},
+      {"dia": "vie", "hora": "07:00", "canal": "difusion", "contenido": "recordatorio", "redes_extra": {"whatsapp_grupo": "navegador"}},
+      {"dia": "vie", "hora": "10:00", "canal": "historias", "contenido": "recordatorio"},
+      {"dia": "sab", "hora": "19:30", "canal": "manual", "contenido": "historias_salida", "nota": "Historias resumen al salir, sin ubicación en vivo"},
+      {"dia": "dom", "hora": "09:00", "canal": "tiktok", "contenido": "mejor_clip"},
+      {"dia": "dom", "hora": "19:00", "canal": "historias", "contenido": "gracias"}
+    ]
+  },
+  "sin_feed": ["sab"],
+  "_nota_sin_feed": "Sábado: nada de feed (feed, reel, difusión, grupo). Lo del embudo que caiga en sábado pasa al viernes.",
+  "embudo_mesa": {
+    "activo": true,
+    "pasos": [
+      {"dias": -7, "hora": "09:00", "canal": "feed", "contenido": "mesa_anuncio"},
+      {"dias": -5, "hora": "19:00", "canal": "reel", "contenido": "mesa_reel_gm", "requiere_material": true},
+      {"dias": -3, "hora": "20:00", "canal": "historias", "contenido": "mesa_cupos", "requiere_cupos": true},
+      {"dias": -1, "hora": "07:00", "canal": "difusion", "contenido": "mesa_recordatorio", "redes_extra": {"whatsapp_estado": "compartir"}},
+      {"dias": 1, "hora": "18:00", "canal": "feed", "contenido": "mesa_cronica", "requiere_material": true}
+    ],
+    "_nota": "Por cada mesa próxima (Firestore + publicaciones/mesas/mesas.json). Si ese día ya hay un hueco del mismo canal, el embudo lo ocupa (prioridad máxima); si no, se agrega uno."
+  },
+  "perfiles_gm": [],
+  "_nota_perfiles_gm": "«Quién dirige» solo con un perfil de GM aprobado: {\"nombre\", \"clip\" (id de clip del Estudio), \"texto\"}. Vacío = se usa el respaldo.",
+  "fuentes": {
+    "firestore": "https://firestore.googleapis.com/v1/projects/tazon-para-dos/databases/(default)/documents",
+    "firestore_key": "AIzaSyBDE5_lvYBKD8MYAXAimF7QF_SH5QxH36E",
+    "estudio": "http://127.0.0.1:8778",
+    "episodios_recientes_dias": 21
+  },
+  "ia": {"usar": true, "url": "http://127.0.0.1:11434", "modelo": "huihui_ai/gemma-4-abliterated:26b-qat", "timeout_s": 90, "prioridad": "baja",
+         "_nota": "Ollama (detrás de la cola :11434) solo reescribe textos evergreen; si no responde a tiempo o el texto trae cifras/fechas, se usan los textos fijos de abajo."},
+  "textos": {
+    "encuesta": {
+      "que_jugamos": {"linea1": "¿QUÉ JUGAMOS", "linea2": "ESTE SÁBADO?", "pregunta": "¿Qué jugamos este sábado?", "opciones": ["Rol", "Juegos de mesa", "Las dos cosas"], "marcador": "letras", "cierra_h": 24, "texto": "Rol, juegos de mesa o las dos cosas. Vota en la encuesta y armamos la mesa contigo.", "nota": "agrega el sticker de encuesta al compartir (mismas opciones) y anota los votos en /encuestas"},
+      "tematica": {"linea1": "¿QUÉ HISTORIA", "linea2": "QUIERES JUGAR?", "pregunta": "¿Qué historia quieres jugar en la próxima mesa?", "opciones": ["Terror", "Fantasía", "Misterio", "Ciencia ficción"], "marcador": "letras", "cierra_h": 72, "texto": "Terror, fantasía, misterio o ciencia ficción: vota qué temática te gustaría en la próxima mesa.", "nota": "en el canal de WhatsApp crea la encuesta con estas opciones; en Telegram ábrela desde /encuestas (se crea sola) y anota los votos"}
+    },
+    "pregunta": {
+      "que_te_frena": {"linea1": "¿QUÉ TE FRENA", "linea2": "PARA JUGAR?", "texto": "Cuéntanos qué te frena para tu primera partida. Leemos cada respuesta y te acompañamos desde la primera tirada.", "nota": "agrega el sticker de pregunta al compartir"}
+    },
+    "inscripcion": [
+      {"linea1": "TU LUGAR", "linea2": "EN LA MESA.", "texto": "Inscríbete a las partidas desde la web. Si nunca has jugado, te acompañamos."},
+      {"linea1": "CABE UNA", "linea2": "SILLA MÁS.", "texto": "Mira las mesas abiertas e inscríbete en la web."}
+    ],
+    "evergreen": [
+      {"tipo": "rol", "linea1": "TU PRIMER", "linea2": "PERSONAJE.", "pie": "¿QUIÉN ERES? ¿QUÉ QUIERES? ¿QUÉ TEMES?", "ilustracion": "rol", "texto": "¿Quieres crear tu primer personaje? Empieza con tres preguntas: quién eres, qué quieres y qué temes. El resto lo construimos en la mesa."},
+      {"tipo": "rol", "linea1": "LA MESA", "linea2": "SE CUIDA.", "pie": "ACORDAMOS LÍMITES ANTES DE JUGAR", "ilustracion": "rol", "texto": "Antes de cada partida hablamos de límites y temas. Así cuidamos que la mesa sea un espacio seguro para todas las personas."},
+      {"tipo": "rol", "linea1": "NUNCA HAS", "linea2": "JUGADO ROL.", "pie": "NO NECESITAS EXPERIENCIA NI LIBROS", "ilustracion": "rol", "texto": "Si nunca has jugado rol, este es tu lugar. No necesitas experiencia ni libros: solo ganas de imaginar con otras personas."},
+      {"tipo": "rol", "linea1": "UNA PARTIDA ES", "linea2": "UNA CONVERSACIÓN.", "pie": "QUIEN DIRIGE PROPONE · QUIENES JUEGAN DECIDEN", "ilustracion": "rol", "texto": "Quien dirige propone, quienes juegan deciden. La historia es de todas las personas en la mesa."},
+      {"tipo": "mesa", "linea1": "SI NO SABES,", "linea2": "TE ENSEÑAMOS.", "pie": "JUEGOS DE MESA PARA TODA LA MESA", "ilustracion": "mesa", "texto": "¿Nunca has jugado un juego de mesa moderno? No pasa nada: en la mesa aprendemos en comunidad."},
+      {"tipo": "mesa", "linea1": "LA MESA ES", "linea2": "UN TERRITORIO.", "pie": "AQUÍ SE NEGOCIA, SE COOPERA Y SE COMPARTE", "ilustracion": "mesa", "texto": "La mesa es un territorio: aquí se negocia, se coopera y, sobre todo, se comparte."},
+      {"tipo": "podcast", "linea1": "DEL JUEGO", "linea2": "AL AIRE.", "pie": "PODCAST DE ROL · CADA EPISODIO ES UN PLATILLO", "ilustracion": "podcast", "texto": "Lo que pasa en la mesa no se queda en la mesa: lo grabamos y lo convertimos en podcast narrativo. Escúchalo en Spotify."},
+      {"tipo": "convocatoria", "linea1": "TU HISTORIA", "linea2": "EMPIEZA AQUÍ.", "pie": "POSTULA TU IDEA EN LA WEB", "ilustracion": "mixto", "texto": "Tu historia puede ser la próxima que juguemos. Cuéntanos de qué trata y la construimos en comunidad."}
+    ],
+    "citas": [
+      "Nos reunimos para inventar mundos y terminamos encontrando nuevas formas de habitar el nuestro.",
+      "Desde Engativá, hacemos de cada mesa un pequeño mundo posible.",
+      "El juego es el puente.",
+      "Escuchar también es una forma de crear.",
+      "Jugar también es escuchar."
+    ],
+    "gracias": [
+      {"linea1": "GRACIAS POR", "linea2": "JUGAR CON NOSOTROS.", "texto": "Gracias por cada partida, cada risa y cada historia de esta semana."},
+      {"linea1": "OTRA SEMANA", "linea2": "DE HISTORIAS.", "texto": "Gracias por traer tu voz a la mesa. La próxima semana seguimos jugando."}
+    ],
+    "relleno_historia": ["episodio", "cita", "evergreen", "convocatoria", "ludoteca"],
+    "convocatoria": [
+      {"linea1": "¿QUÉ MUNDO", "linea2": "QUIERES TRAER", "linea3": "A LA MESA?", "texto": "¿Qué mundo quieres traer a la mesa? Postula tu idea: la jugamos en mesa y la llevamos al aire."},
+      {"linea1": "¿QUÉ HISTORIA", "linea2": "QUIERES", "linea3": "CONTAR?", "texto": "Recuerdos, preguntas, barrios, personajes: toda historia cabe en la mesa. Postula la tuya en la web."}
+    ],
+    "podcast": [
+      "Lo que pasa en la mesa no se queda en la mesa: lo grabamos y lo convertimos en podcast narrativo.",
+      "Micrófonos listos. Las historias que jugamos se vuelven sonido.",
+      "Jugar también es escuchar. Busca nuestro podcast en Spotify y acompáñanos a imaginar nuevos mundos."
+    ],
+    "recordatorio": {"linea1": "MAÑANA", "linea2": "JUGAMOS.", "frase": "Ven a jugar. Quédate a compartir.", "texto": "Mañana la mesa está abierta. Te esperamos."},
+    "hoy_juegos": {"linea1": "HOY HAY", "linea2": "JUEGOS.", "texto": "La mesa está abierta hoy. Ven a jugar."}
+  }
+}
