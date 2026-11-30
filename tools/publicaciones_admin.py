@@ -686,6 +686,10 @@ class Handler(BaseHTTPRequestHandler):
             import encuestas as ENC
             if ENC.http_get(self, ruta):
                 return
+        if ruta.startswith(("/subir", "/api/subir")):
+            import entrada_subir as SUB
+            if SUB.http_get(self, ruta):
+                return
         if ruta in ("/", "/mesas"):
             datos = (PAGINA if ruta == "/" else PAGINA_MESAS).read_bytes()
             self.send_response(200)
@@ -748,6 +752,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(datos)
 
     def do_POST(self):
+        if self.path.startswith("/api/subir/archivo"):   # cuerpo = bytes del archivo (no JSON): se escribe por partes
+            import entrada_subir as SUB
+            try:
+                return self._json(SUB.guardar_archivo(self, self.path.partition("?")[2]))
+            except LookupError as e:
+                return self._json({"error": str(e)}, 404)
+            except (ValueError, OSError) as e:
+                self.close_connection = True
+                return self._json({"error": str(e)}, 400)
         largo = int(self.headers.get("Content-Length", 0))
         cuerpo = json.loads(self.rfile.read(largo) or b"{}")
         ruta = self.path
@@ -758,6 +771,9 @@ class Handler(BaseHTTPRequestHandler):
             if ruta.startswith("/api/encuestas/"):
                 import encuestas as ENC
                 return self._json(ENC.http_post(ruta, cuerpo))
+            if ruta.startswith("/api/subir/"):
+                import entrada_subir as SUB
+                return self._json(SUB.http_post(ruta, cuerpo))
             if ruta == "/api/pieza":
                 estado = cuerpo.get("estado")
                 if estado is not None and estado not in ESTADOS:
